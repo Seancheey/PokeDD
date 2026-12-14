@@ -111,3 +111,27 @@ export async function putCachedValue<T>(
     reportCacheError("write", error);
   }
 }
+
+/** Invalidate imported catalog data without touching short links or Poképastes. */
+export async function invalidateCatalogCache(): Promise<number> {
+  const redis = getRedis();
+  if (!redis) return 0;
+
+  let cursor = "0";
+  let deleted = 0;
+  do {
+    const [nextCursor, keys] = await redis.scan(cursor, {
+      match: `${CACHE_PREFIX}:*`,
+      count: 100,
+    });
+    cursor = nextCursor;
+    const catalogKeys = keys.filter((key) =>
+      /^(pokemon|pokemon-detail|move|ability|item):/.test(
+        key.slice(CACHE_PREFIX.length + 1),
+      ),
+    );
+    if (catalogKeys.length) deleted += await redis.del(...catalogKeys);
+  } while (cursor !== "0");
+
+  return deleted;
+}

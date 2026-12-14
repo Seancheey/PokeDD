@@ -21,10 +21,8 @@ type LinkProps = ComponentProps<typeof IntlLink>;
  * next/link prefetches every link that enters the viewport. Our entity pages
  * render hundreds of links (a Pokémon's ~100-move learnset, a move's list of
  * learners, ...), so the default turned a single page view into hundreds of
- * server round-trips. Every route is `force-dynamic` with no `loading.tsx`, so a prefetch only
- * returns the shared layout shell and the client discards it — pure waste.
- * Opt a link back in with `prefetch={null}` only if its route becomes static
- * or gains a loading boundary.
+ * server round-trips. Prefetching would now also generate uncached entity
+ * pages before anyone visits them. Keep catalog links opt-in.
  */
 export const Link = forwardRef<ComponentRef<typeof IntlLink>, LinkProps>(
   function Link({ prefetch = false, ...props }, ref) {

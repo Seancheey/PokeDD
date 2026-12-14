@@ -19,17 +19,21 @@
  */
 
 import { PrismaClient } from "@prisma/client";
+import { loadEnvConfig } from "@next/env";
 import { parse } from "csv-parse/sync";
 import fs from "node:fs";
 import path from "node:path";
 import { ABILITY_OVERRIDES } from "./ability-overrides";
 import { ITEM_OVERRIDES } from "./item-overrides";
 import { MOVE_OVERRIDES } from "./move-overrides";
+import { getRevalidationConfig, revalidateCatalog } from "./revalidate-cache";
 import mcData from "./data/champions-mc.json";
 import {
   CHAMPIONS_MC_ADDITIONS, CURRENT_REGULATION_SLUG,
   REGULATION_MC_START, REGULATION_MC_END,
 } from "../src/lib/champions-regulation";
+
+loadEnvConfig(process.cwd());
 
 const DATA = path.join(__dirname, "../data/pokeapi");
 const prisma = new PrismaClient();
@@ -515,6 +519,10 @@ const DAMAGE_CLASS_ID_TO_SLUG: Record<number, string> = {
 // ─── Main ────────────────────────────────────────────────────────────────────
 
 async function main() {
+  const configured = process.env.REVALIDATION_URL || process.env.REVALIDATION_SECRET;
+  const revalidation = configured && !process.argv.includes("--dry-run")
+    ? getRevalidationConfig()
+    : null;
   console.log("Importing PokeAPI dump…");
 
   // POKEMON ───────────────────────────────────────────────────────────────────
@@ -1327,6 +1335,12 @@ async function main() {
         validFrom: new Date(REGULATION_MC_START), validTo: new Date(REGULATION_MC_END) },
     }),
   ]);
+  if (revalidation) {
+    console.log("Catalog committed. Invalidating Redis and rendered pages…");
+    await revalidateCatalog(revalidation);
+  } else {
+    console.warn("No revalidation hook configured. Existing caches will refresh on expiry.");
+  }
   console.log("Done.");
 }
 

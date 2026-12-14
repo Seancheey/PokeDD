@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
-import { cachedQuery } from "@/lib/cache";
 import { TypeChip } from "@/components/TypeChip";
 import { POKEMON_TYPES, type PokemonType } from "@/lib/types";
 import { effectivenessAgainst } from "@/lib/type-chart";
@@ -15,7 +14,13 @@ import {
 } from "@/lib/i18n-pokemon";
 import { LearnsetTable, type LearnsetRow } from "./LearnsetTable";
 
-export const dynamic = "force-dynamic";
+// Cache the rendered page; query fresh data only when ISR regenerates it.
+export const revalidate = 86400;
+
+// Generate entity pages on first visit instead of rebuilding the whole catalog.
+export function generateStaticParams() {
+  return [];
+}
 
 export default async function PokemonDetailPage({
   params,
@@ -27,12 +32,10 @@ export default async function PokemonDetailPage({
   const loc = locale as Locale;
   const t = await getTranslations("Detail");
 
-  const p = await cachedQuery("pokemon:detail", { slug }, () =>
-    prisma.pokemon.findUnique({
-      where: { slug },
-      omit: { createdAt: true, updatedAt: true },
-    }),
-  );
+  const p = await prisma.pokemon.findUnique({
+    where: { slug },
+    omit: { createdAt: true, updatedAt: true },
+  });
   if (!p) notFound();
 
   const bst = p.hp + p.atk + p.def + p.spa + p.spd + p.spe;
@@ -50,29 +53,23 @@ export default async function PokemonDetailPage({
   // localized names and link to detail pages.
   const allAbilitySlugs = [...new Set([...abilityList, ...(p.hiddenAbility ? [p.hiddenAbility] : [])])];
   const [abilityRows, moveRows, formRows] = await Promise.all([
-    cachedQuery("pokemon-detail:abilities", { slugs: allAbilitySlugs }, () =>
-      allAbilitySlugs.length > 0
-        ? prisma.ability.findMany({ where: { slug: { in: allAbilitySlugs } } })
-        : Promise.resolve([]),
-    ),
-    cachedQuery("pokemon-detail:moves", { slugs: learnableMoveSlugs }, () =>
-      learnableMoveSlugs.length > 0
-        ? prisma.move.findMany({ where: { slug: { in: learnableMoveSlugs } } })
-        : Promise.resolve([]),
-    ),
-    cachedQuery("pokemon-detail:forms", { dexNo: p.dexNo, slug: p.slug }, () =>
-      prisma.pokemon.findMany({
-        where: {
-          dexNo: p.dexNo,
-          OR: [
-            { slug: p.slug },
-            { games: { contains: '"pokemon-champions"' } },
-          ],
-        },
-        orderBy: [{ slug: "asc" }],
-        omit: { createdAt: true, updatedAt: true },
-      }),
-    ),
+    allAbilitySlugs.length > 0
+      ? prisma.ability.findMany({ where: { slug: { in: allAbilitySlugs } } })
+      : Promise.resolve([]),
+    learnableMoveSlugs.length > 0
+      ? prisma.move.findMany({ where: { slug: { in: learnableMoveSlugs } } })
+      : Promise.resolve([]),
+    prisma.pokemon.findMany({
+      where: {
+        dexNo: p.dexNo,
+        OR: [
+          { slug: p.slug },
+          { games: { contains: '"pokemon-champions"' } },
+        ],
+      },
+      orderBy: [{ slug: "asc" }],
+      omit: { createdAt: true, updatedAt: true },
+    }),
   ]);
 
   const abilityNameBySlug = new Map(

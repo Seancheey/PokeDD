@@ -9,6 +9,8 @@
     "lint": "eslint",
     "db:seed": "tsx prisma/seed.ts",
     "db:import": "tsx prisma/import-pokeapi.ts",
+    "cache:revalidate": "tsx scripts/revalidate-cache.ts",
+    "test:cache": "tsx scripts/test-page-cache.ts",
     "db:reset": "prisma migrate reset --force",
     "postinstall": "prisma generate",
     "vercel-build": "prisma migrate deploy && next build"
@@ -17,6 +19,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@next/env": "16.2.12",
     "@prisma/client": "^6.19.3",
     "@upstash/redis": "^1.38.1",
     "@vercel/analytics": "^2.0.1",

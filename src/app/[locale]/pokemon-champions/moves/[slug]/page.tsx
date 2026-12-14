@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
-import { cachedQuery } from "@/lib/cache";
 import { TypeChip } from "@/components/TypeChip";
 import type { PokemonType } from "@/lib/types";
 import type { Locale } from "@/i18n/routing";
@@ -14,7 +13,13 @@ import {
 } from "@/lib/i18n-pokemon";
 import { CategoryBadge } from "@/components/CategoryBadge";
 
-export const dynamic = "force-dynamic";
+// Cache the rendered page; query fresh data only when ISR regenerates it.
+export const revalidate = 86400;
+
+// Generate entity pages on first visit instead of rebuilding the whole catalog.
+export function generateStaticParams() {
+  return [];
+}
 
 export default async function MoveDetailPage({
   params,
@@ -27,29 +32,25 @@ export default async function MoveDetailPage({
   const td = await getTranslations("Moves.detail");
   const cols = await getTranslations("Moves.columns");
 
-  const m = await cachedQuery("move:detail", { slug }, () =>
-    prisma.move.findUnique({ where: { slug } }),
-  );
+  const m = await prisma.move.findUnique({ where: { slug } });
   if (!m) notFound();
 
   // Pokémon that can learn this move. The slug is wrapped in JSON-quotes
   // in the `learnableMoves` array, so the substring match `"foo"` is safe —
   // it can't false-match a prefix or suffix of another slug.
-  const learners = await cachedQuery("move:learners", { slug }, () =>
-    prisma.pokemon.findMany({
-      where: {
-        AND: [
-          { learnableMoves: { contains: `"${slug}"` } },
-          { games: { contains: '"pokemon-champions"' } },
-        ],
-      },
-      orderBy: [
-        { rank: { sort: "asc", nulls: "last" } },
-        { dexNo: "asc" },
+  const learners = await prisma.pokemon.findMany({
+    where: {
+      AND: [
+        { learnableMoves: { contains: `"${slug}"` } },
+        { games: { contains: '"pokemon-champions"' } },
       ],
-      omit: { createdAt: true, updatedAt: true },
-    }),
-  );
+    },
+    orderBy: [
+      { rank: { sort: "asc", nulls: "last" } },
+      { dexNo: "asc" },
+    ],
+    omit: { createdAt: true, updatedAt: true },
+  });
 
   const displayName = localizedMoveName(m, locale as Locale);
   const effect = localizedMoveEffect(m, locale as Locale);

@@ -70,6 +70,27 @@ Visit `http://localhost:3000` — the app redirects `/` → `/pokemon-champions`
 For deeper architectural notes (framework gotchas, data import pipeline,
 debugging recipes), see [`AGENTS.md`](./AGENTS.md).
 
+## Catalog caching
+
+`npm run build` reads Postgres to render the hub, Pokémon Builder, and damage
+calculator in all four languages. Pokémon, move, ability, and item detail pages
+render on their first visit. After 24 hours the next visit triggers a background
+refresh. Searches and Team Builder still render per request.
+
+To refresh immediately after a catalog import, set a random server-only
+`REVALIDATION_SECRET` on the deployment and in the importer's ignored
+`.env.local`. Set `REVALIDATION_URL` on the importer to the canonical URL
+of that deployment, e.g. `https://www.pokedd.com/api/revalidate`. Use a
+different secret and URL for each environment. Leave both unset for an
+isolated local database without a running site.
+
+After the database transaction commits, `npm run db:import` sends an
+authenticated POST to invalidate catalog entries in Upstash and expire the
+rendered pages. Pages regenerate on their next visit. A failed refresh exits
+with an error after commit. Retry just the refresh with `npm run cache:revalidate`.
+Dry runs skip the hook. To check the cache locally, run `npm run build` followed
+by `npm run test:cache`. The test uses a local Redis stub and reads the catalog.
+
 ## Contributing
 
 Issues and PRs welcome. Translation fixes especially — Gen 9 abilities
