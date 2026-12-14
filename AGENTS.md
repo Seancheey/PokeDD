@@ -27,10 +27,9 @@ This document distills lessons from many rounds of building this codebase. Read 
 ```
 src/
   app/
-    layout.tsx                       Minimal HTML shell; reads getLocale() for <html lang>
     icon.svg                         Pokéball favicon (auto-registered by Next)
     [locale]/                        Every user-facing route lives under here
-      layout.tsx                     Wraps NextIntlClientProvider, Nav, Footer
+      layout.tsx                     Root HTML shell, locale params, NextIntlClientProvider, Nav, Footer
       page.tsx                       redirects "/" → "/pokemon-champions"
       pokemon-champions/
         page.tsx                     Hub (Top 10 by usage, quick-tools)
@@ -105,7 +104,8 @@ These are non-obvious; they tripped me up at some point.
 ### next-intl v4
 
 - **Use `Link` from `@/i18n/navigation`, not `next/link`.** The i18n version prepends the locale prefix correctly. Native `<a href>` does not.
-- **Our `Link` has `prefetch={false}` by default.** Entity pages render hundreds of links (a Pokémon's ~100-move learnset, a move's learners), and next/link's viewport prefetch turned one page view into hundreds of server requests. Every page is `force-dynamic` with no `loading.tsx`, so a prefetch only fetches the shared layout shell and the client discards it — there is nothing to gain. Do not opt links back in unless a route becomes static or gains a loading boundary.
+- **Our `Link` has `prefetch={false}` by default.** Keep this for catalog links. A single learnset can trigger hundreds of requests and generate pages no one visits.
+- **Catalog pages use 24-hour ISR.** The hub and both single-Pokémon tools render at build time. Detail pages render on first visit. Read Prisma directly when regenerating them to avoid stacking Redis and page cache lifetimes. Keep the root layout under `[locale]` so the document language comes from params. See the README for post-import invalidation and production cache tests.
 - **Call `setRequestLocale(locale)` in every page that uses translations.** Without it, the page becomes dynamic and statically-rendered locales break.
 - **Locales are `en`, `ja`, `zh-Hans`, `zh-Hant`.** Hyphenated; the routing uses BCP 47 script tags (`Hans`/`Hant`), not region codes.
 - **Server components use `getTranslations()`** (async). Client components use `useTranslations()` (sync).

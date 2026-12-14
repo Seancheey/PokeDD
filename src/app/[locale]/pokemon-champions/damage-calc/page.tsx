@@ -1,6 +1,5 @@
 import { setRequestLocale } from "next-intl/server";
 import { prisma } from "@/lib/db";
-import { cachedQuery } from "@/lib/cache";
 import type { Locale } from "@/i18n/routing";
 import {
   localizedPokemonName,
@@ -17,7 +16,8 @@ import {
   type CalcRefItem,
 } from "./DamageCalcClient";
 
-export const dynamic = "force-dynamic";
+// Cache the rendered page; query fresh data only when ISR regenerates it.
+export const revalidate = 86400;
 
 export default async function DamageCalcPage({
   params,
@@ -29,19 +29,15 @@ export default async function DamageCalcPage({
   const loc = locale as Locale;
 
   const [pokemon, moves, abilities, items] = await Promise.all([
-    cachedQuery("pokemon:champions-reference", null, () =>
-      prisma.pokemon.findMany({
-        where: { games: { contains: '"pokemon-champions"' } },
-        omit: { createdAt: true, updatedAt: true },
-      }),
-    ),
-    cachedQuery("move:all", null, () => prisma.move.findMany()),
-    cachedQuery("ability:all", null, () => prisma.ability.findMany()),
-    cachedQuery("item:champions-reference", null, () =>
-      prisma.item.findMany({
-        where: { games: { contains: '"pokemon-champions"' } },
-      }),
-    ),
+    prisma.pokemon.findMany({
+      where: { games: { contains: '"pokemon-champions"' } },
+      omit: { createdAt: true, updatedAt: true },
+    }),
+    prisma.move.findMany(),
+    prisma.ability.findMany(),
+    prisma.item.findMany({
+      where: { games: { contains: '"pokemon-champions"' } },
+    }),
   ]);
 
   const refPokemon: CalcRefPokemon[] = pokemon.map((p) => {

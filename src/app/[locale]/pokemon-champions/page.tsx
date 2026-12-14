@@ -2,14 +2,14 @@ import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
-import { cachedQuery } from "@/lib/cache";
 import { TypeChip } from "@/components/TypeChip";
 import type { PokemonType } from "@/lib/types";
 import type { Locale } from "@/i18n/routing";
 import { localizedPokemonName } from "@/lib/i18n-pokemon";
 import { CHAMPIONS_MC_ADDITIONS, CHAMPIONS_MC_MEGAS, CURRENT_REGULATION, REGULATION_MC_SOURCE, usageRegulation } from "@/lib/champions-regulation";
 
-export const dynamic = "force-dynamic";
+// Cache the rendered page; query fresh data only when ISR regenerates it.
+export const revalidate = 86400;
 
 export default async function HubPage({
   params,
@@ -21,21 +21,17 @@ export default async function HubPage({
   const t = await getTranslations("Hub");
 
   const [top, additions] = await Promise.all([
-    cachedQuery("pokemon:hub-top", null, () =>
-      prisma.pokemon.findMany({
-        where: { rank: { not: null }, games: { contains: '"pokemon-champions"' } },
-        orderBy: { rank: "asc" },
-        take: 10,
-        omit: { createdAt: true, updatedAt: true },
-      }),
-    ),
-    cachedQuery("pokemon:hub-mc-additions", { slugs: [...CHAMPIONS_MC_ADDITIONS] }, () =>
-      prisma.pokemon.findMany({
-        where: { slug: { in: [...CHAMPIONS_MC_ADDITIONS] }, games: { contains: '"pokemon-champions"' } },
-        orderBy: [{ dexNo: "asc" }, { slug: "asc" }],
-        omit: { createdAt: true, updatedAt: true },
-      }),
-    ),
+    prisma.pokemon.findMany({
+      where: { rank: { not: null }, games: { contains: '"pokemon-champions"' } },
+      orderBy: { rank: "asc" },
+      take: 10,
+      omit: { createdAt: true, updatedAt: true },
+    }),
+    prisma.pokemon.findMany({
+      where: { slug: { in: [...CHAMPIONS_MC_ADDITIONS] }, games: { contains: '"pokemon-champions"' } },
+      orderBy: [{ dexNo: "asc" }, { slug: "asc" }],
+      omit: { createdAt: true, updatedAt: true },
+    }),
   ]);
   const megas = CHAMPIONS_MC_MEGAS.flatMap((slug) => additions.filter((p) => p.slug === slug));
   const usageSources = [...new Set(top.map((p) => usageRegulation(p.usageStats)).filter(Boolean))];

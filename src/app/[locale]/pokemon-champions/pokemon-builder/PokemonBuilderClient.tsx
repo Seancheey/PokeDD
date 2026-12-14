@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { TypeChip } from "@/components/TypeChip";
 import { Combobox, type ComboboxOption } from "@/components/Combobox";
@@ -194,9 +193,8 @@ export function PokemonBuilderClient({
 
   // Preselect a species from the `?mon=<slug>` query param (the "Build this
   // Pokémon" CTA on the species detail page links here). Runs once on mount.
-  const searchParams = useSearchParams();
   useEffect(() => {
-    const slug = searchParams.get("mon");
+    const slug = new URLSearchParams(window.location.search).get("mon");
     if (slug && pokemonBySlug.has(slug)) selectPokemon(slug);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
