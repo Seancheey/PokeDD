@@ -99,6 +99,11 @@ export function computeStat(
   return Math.floor((base + 20 + statPoints) * natureMult(nature, stat));
 }
 
+// Show the entry boost as an editable stage so it can be reset after Haze.
+export function initialSpAttackStage(ability: string): number {
+  return ability === "special-order" ? 1 : 0;
+}
+
 /** Stat-stage multiplier per Gen 6+ rules. */
 export function stageFactor(stage: number): number {
   const s = Math.max(-6, Math.min(6, stage));
@@ -515,6 +520,8 @@ export type CalcInput = {
     /** Consecutive-use count for the Metronome item (0 = first use → ×1.0,
      *  capped at 5 → ×2.0). Ignored unless item === "metronome". */
     metronomeStacks?: number;
+    /** Flash Fire's activated boost remains after Mega Evolution in Champions. */
+    fireBoost?: boolean;
     status: Status;
     stageAtk: number; // -6..+6
     stageSpa: number;
@@ -856,7 +863,7 @@ export function calc(input: CalcInput): CalcOutput | null {
   if (a.item === "choice-specs" && !isPhysical) {
     A = Math.floor(A * 1.5); notes.push("Choice Specs ×1.5 SpA");
   }
-  if (d.item === "assault-vest" && !isPhysical) { D = Math.floor(D * 1.5); notes.push("Assault Vest ×1.5 SpD"); }
+  if (d.item === "assault-vest" && dStatKey === "spd") { D = Math.floor(D * 1.5); notes.push("Assault Vest ×1.5 SpD"); }
   if (d.item === "eviolite") { D = Math.floor(D * 1.5); notes.push("Eviolite ×1.5"); }
 
   // Species-specific stat doublers
@@ -890,6 +897,10 @@ export function calc(input: CalcInput): CalcOutput | null {
   if (a.ability === "solar-power" && field.weather === "sun" && !isPhysical) {
     A = Math.floor(A * 1.5);
     notes.push("Solar Power ×1.5 SpA");
+  }
+  if (a.fireBoost && move.type === "fire") {
+    A = Math.floor(A * 1.5);
+    notes.push("Fire Boost ×1.5");
   }
   // Sand-boosted SpD on Rock-types
   if (field.weather === "sand" && (d.types[0] === "rock" || d.types[1] === "rock") && !isPhysical) {

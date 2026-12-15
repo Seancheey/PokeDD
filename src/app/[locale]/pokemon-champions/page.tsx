@@ -6,7 +6,11 @@ import { TypeChip } from "@/components/TypeChip";
 import type { PokemonType } from "@/lib/types";
 import type { Locale } from "@/i18n/routing";
 import { localizedPokemonName } from "@/lib/i18n-pokemon";
-import { CHAMPIONS_MC_ADDITIONS, CHAMPIONS_MC_MEGAS, CURRENT_REGULATION, REGULATION_MC_SOURCE, usageRegulation } from "@/lib/champions-regulation";
+import {
+  CHAMPIONS_MD_ADDITIONS, CHAMPIONS_MD_MEGAS, usageRegulation,
+  CURRENT_REGULATION, CURRENT_REGULATION_SOURCE, CURRENT_REGULATION_START, CURRENT_REGULATION_END,
+  CURRENT_SEASON, CURRENT_SEASON_SOURCE, CURRENT_SEASON_START, CURRENT_SEASON_END,
+} from "@/lib/champions-regulation";
 
 // Cache the rendered page; query fresh data only when ISR regenerates it.
 export const revalidate = 86400;
@@ -19,6 +23,11 @@ export default async function HubPage({
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("Hub");
+  const regulation = CURRENT_REGULATION;
+  const formatter = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: "UTC", hourCycle: "h23",
+  });
+  const date = (value: string) => formatter.format(new Date(value));
 
   const [top, additions] = await Promise.all([
     prisma.pokemon.findMany({
@@ -28,12 +37,12 @@ export default async function HubPage({
       omit: { createdAt: true, updatedAt: true },
     }),
     prisma.pokemon.findMany({
-      where: { slug: { in: [...CHAMPIONS_MC_ADDITIONS] }, games: { contains: '"pokemon-champions"' } },
+      where: { slug: { in: [...CHAMPIONS_MD_ADDITIONS] }, games: { contains: '"pokemon-champions"' } },
       orderBy: [{ dexNo: "asc" }, { slug: "asc" }],
       omit: { createdAt: true, updatedAt: true },
     }),
   ]);
-  const megas = CHAMPIONS_MC_MEGAS.flatMap((slug) => additions.filter((p) => p.slug === slug));
+  const megas = CHAMPIONS_MD_MEGAS.flatMap((slug) => additions.filter((p) => p.slug === slug));
   const usageSources = [...new Set(top.map((p) => usageRegulation(p.usageStats)).filter(Boolean))];
   const hasCurrentUsage = usageSources.length === 1 && usageSources[0] === CURRENT_REGULATION;
 
@@ -42,7 +51,7 @@ export default async function HubPage({
       <section className="rounded-2xl bg-gradient-to-br from-red-500/90 via-orange-500/90 to-amber-400/90 px-6 py-12 text-white shadow-lg sm:px-12">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest opacity-90">
           <span className="inline-block rounded-full bg-white/20 px-2 py-0.5">
-            {t("regulationBadge")}
+            {t("regulationBadge", { regulation })}
           </span>
           <span>{t("regulationLabel")}</span>
         </div>
@@ -52,7 +61,16 @@ export default async function HubPage({
         <p className="mt-3 max-w-2xl text-base opacity-95 sm:text-lg">
           {t("heroSubtitle")}
         </p>
-        <p className="mt-3 text-sm font-medium opacity-90">{t("regulationPeriod")}</p>
+        <div className="mt-3 space-y-1 text-sm font-medium">
+          <a href={CURRENT_SEASON_SOURCE} target="_blank" rel="noreferrer" className="block w-fit hover:underline">
+            {t("seasonPeriod", {
+              season: CURRENT_SEASON, start: date(CURRENT_SEASON_START), end: date(CURRENT_SEASON_END),
+            })} ↗
+          </a>
+          <p>{t("regulationPeriod", {
+            regulation, start: date(CURRENT_REGULATION_START), end: date(CURRENT_REGULATION_END),
+          })}</p>
+        </div>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             href="/pokemon-champions/team-builder"
@@ -72,11 +90,11 @@ export default async function HubPage({
       <section className="mt-10" aria-labelledby="new-pokemon-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="new-pokemon-title" className="text-xl font-bold tracking-tight">{t("newTitle")}</h2>
+            <h2 id="new-pokemon-title" className="text-xl font-bold tracking-tight">{t("newTitle", { regulation })}</h2>
             <p className="mt-1 max-w-2xl text-sm text-zinc-500">{t("newSubtitle")}</p>
           </div>
-          <a href={REGULATION_MC_SOURCE} target="_blank" rel="noreferrer" className="text-sm font-medium text-red-600 dark:text-orange-400">
-            {t("officialRules")}
+          <a href={CURRENT_REGULATION_SOURCE} target="_blank" rel="noreferrer" className="text-sm font-medium text-red-600 dark:text-orange-400">
+            {t("officialRules", { regulation })}
           </a>
         </div>
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -121,7 +139,7 @@ export default async function HubPage({
             {t("seeFullList")}
           </Link>
         </div>
-        {!hasCurrentUsage && <p className="mt-3 text-sm text-zinc-500">{t("usagePending")}</p>}
+        {!hasCurrentUsage && <p className="mt-3 text-sm text-zinc-500">{t("usagePending", { regulation })}</p>}
 
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           {top.map((p) => (
@@ -138,7 +156,7 @@ export default async function HubPage({
                   src={p.spriteUrl}
                   width={88}
                   height={88}
-                  alt={p.name}
+                  alt={localizedPokemonName(p, locale as Locale)}
                   className="h-20 w-20 object-contain transition-transform group-hover:scale-105"
                 />
                 <div className="text-center">

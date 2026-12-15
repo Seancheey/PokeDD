@@ -20,6 +20,23 @@ const MEGA_DESC: LocMap = {
 };
 
 export const ITEM_OVERRIDES: Record<string, ItemOverride> = {
+  "mirror-herb": {
+    name: { "zh-Hans": "模仿香草" },
+    short: {
+      en: "Copies an opponent's stat increases once, then is consumed.",
+      ja: "相手の能力が上がったとき、一度だけ同じように能力が上がる。",
+      "zh-Hans": "对手的能力提升时，携带者也获得相同的提升。仅限一次。",
+      "zh-Hant": "對手的能力提升時，攜帶者也獲得相同的提升。僅限一次。",
+    },
+  },
+  heatranite: {
+    name: { en: "Heatranite", ja: "ヒードラナイト", "zh-Hans": "席多蓝恩进化石", "zh-Hant": "席多藍恩進化石" },
+    short: MEGA_DESC,
+  },
+  tatsugirinite: {
+    name: { en: "Tatsugirinite", ja: "シャリタツナイト", "zh-Hans": "米立龙进化石", "zh-Hant": "米立龍進化石" },
+    short: MEGA_DESC,
+  },
   "fairy-feather": {
     name: { "zh-Hans": "妖精之羽", "zh-Hant": "妖精之羽" },
     short: {
@@ -123,21 +140,16 @@ export const ITEM_OVERRIDES: Record<string, ItemOverride> = {
   },
 
   // ─── Regulation M-B Champions-original Mega stones ──────────────────────────
-  // M-B launched 2026-06-16; Smogon has no usage data for these yet, so the
-  // importer injects them from these curated entries. Names follow the same
-  // convention as the M-A stones above ([species]ite / [species JA]ナイト /
-  // [species zh]进化石・進化石). Reconcile against the authoritative names if the
-  // July Smogon dump labels them differently.
-  staraptorite: {
-    name: { en: "Staraptorite", ja: "ムクホークナイト", "zh-Hans": "姆克鹰进化石", "zh-Hant": "姆克鷹進化石" },
+  staraptite: {
+    name: { en: "Staraptite", ja: "ムクホークナイト", "zh-Hans": "姆克鹰进化石", "zh-Hant": "姆克鷹進化石" },
     short: MEGA_DESC,
   },
-  scolipedite: {
-    name: { en: "Scolipedite", ja: "ペンドラーナイト", "zh-Hans": "蜈蚣王进化石", "zh-Hant": "蜈蚣王進化石" },
+  scolipite: {
+    name: { en: "Scolipite", ja: "ペンドラーナイト", "zh-Hans": "蜈蚣王进化石", "zh-Hant": "蜈蚣王進化石" },
     short: MEGA_DESC,
   },
-  scraftite: {
-    name: { en: "Scraftite", ja: "ズルズキンナイト", "zh-Hans": "头巾混混进化石", "zh-Hant": "頭巾混混進化石" },
+  scraftinite: {
+    name: { en: "Scraftinite", ja: "ズルズキンナイト", "zh-Hans": "头巾混混进化石", "zh-Hant": "頭巾混混進化石" },
     short: MEGA_DESC,
   },
   eelektrossite: {
@@ -152,8 +164,8 @@ export const ITEM_OVERRIDES: Record<string, ItemOverride> = {
     name: { en: "Malamarite", ja: "カラマネロナイト", "zh-Hans": "乌贼王进化石", "zh-Hant": "烏賊王進化石" },
     short: MEGA_DESC,
   },
-  barbaraclite: {
-    name: { en: "Barbaraclite", ja: "ガメノデスナイト", "zh-Hans": "龟足巨铠进化石", "zh-Hant": "龜足巨鎧進化石" },
+  barbaracite: {
+    name: { en: "Barbaracite", ja: "ガメノデスナイト", "zh-Hans": "龟足巨铠进化石", "zh-Hant": "龜足巨鎧進化石" },
     short: MEGA_DESC,
   },
   dragalgite: {

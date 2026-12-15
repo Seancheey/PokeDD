@@ -106,7 +106,7 @@ async function main() {
   const needed = [
     "kingambit", "basculegion-male",
     "garchomp", "iron-hands",
-    "charizard", "blastoise",
+    "charizard", "blastoise", "heatran-mega",
     "pikachu", "raichu",
     "cubone", "marowak",
     "clamperl",
@@ -165,6 +165,30 @@ async function main() {
   ];
   const charizard = mons.get("charizard");
   const blastoise = mons.get("blastoise");
+  const heatran = mons.get("heatran-mega")!;
+  if (blastoise) {
+    for (const move of [MOVES.flamethrower, MOVES.earthquake]) {
+      const baseline = () => mkInput(heatran, blastoise, move, { attackerAbility: "water-compaction" });
+      cases.push({
+        name: `Mega Heatran retains Fire Boost on Fire attacks only (${move.slug})`,
+        setup: () => {
+          const input = baseline();
+          input.attacker.fireBoost = true;
+          return input;
+        },
+        baseline,
+        expectRatio: move.type === "fire" ? 1.5 : 1,
+      });
+    }
+    for (const move of [MOVES.psyshock, MOVES.thunderbolt]) {
+      cases.push({
+        name: `Assault Vest only affects hits against SpD (${move.slug})`,
+        setup: () => mkInput(heatran, blastoise, move, { defenderItem: "assault-vest" }),
+        baseline: () => mkInput(heatran, blastoise, move),
+        expectRatio: move.slug === "psyshock" ? 1 : 2 / 3,
+      });
+    }
+  }
   if (charizard && blastoise) {
     for (const [item, moveKey, mult] of typePairs) {
       cases.push({

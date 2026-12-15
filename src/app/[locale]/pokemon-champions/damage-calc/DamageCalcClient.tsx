@@ -10,6 +10,7 @@ import type { PokemonType } from "@/lib/types";
 import {
   calc,
   computeStat,
+  initialSpAttackStage,
   stageFactor,
   NATURES,
   natureEffect,
@@ -71,6 +72,7 @@ type SideState = {
   item: string;
   /** Consecutive-use count for the Metronome item (0–5). Attacker-only. */
   metronomeStacks: number;
+  fireBoost: boolean;
   nature: Nature;
   status: Status;
   hpPct: number;
@@ -98,10 +100,11 @@ function defaultSide(p: CalcRefPokemon | undefined, attacking: boolean): SideSta
     slug: p?.slug ?? "",
     ability, item, nature,
     metronomeStacks: 0,
+    fireBoost: false,
     status: "none",
     hpPct: 100,
     vp,
-    stageAtk: 0, stageDef: 0, stageSpa: 0, stageSpd: 0, stageSpe: 0,
+    stageAtk: 0, stageDef: 0, stageSpa: initialSpAttackStage(ability), stageSpd: 0, stageSpe: 0,
   };
 }
 
@@ -204,16 +207,18 @@ export function DamageCalcClient({
       mon.slug === "aegislash-blade" ? "aegislash-shield" : mon.slug;
     const p = monBySlug.get(normalizedSlug);
     if (!p) return;
+    const ability = mon.ability || p.abilities[0] || "";
     const next: SideState = {
       slug: normalizedSlug,
-      ability: mon.ability || p.abilities[0] || "",
+      ability,
       item: mon.item || "",
       metronomeStacks: 0,
+      fireBoost: false,
       nature: (mon.nature as Nature) || "Hardy",
       status: "none",
       hpPct: 100,
       vp: [...mon.ev] as [number, number, number, number, number, number],
-      stageAtk: 0, stageDef: 0, stageSpa: 0, stageSpd: 0, stageSpe: 0,
+      stageAtk: 0, stageDef: 0, stageSpa: initialSpAttackStage(ability), stageSpd: 0, stageSpe: 0,
     };
     if (side === "attacker") {
       setAtk(next);
@@ -265,6 +270,7 @@ export function DamageCalcClient({
         ability: atk.ability || undefined,
         item: atk.item || undefined,
         metronomeStacks: atk.item === "metronome" ? atk.metronomeStacks : undefined,
+        fireBoost: atk.fireBoost,
         status: atk.status,
         stageAtk: atk.stageAtk, stageSpa: atk.stageSpa,
         stageDef: atk.stageDef, stageSpd: atk.stageSpd,
@@ -855,7 +861,10 @@ function SidePanel({
           <Combobox
             value={side.ability}
             options={abilityOptions}
-            onChange={(v) => setSide((s) => ({ ...s, ability: v }))}
+            onChange={(v) => setSide((s) => ({
+              ...s, ability: v, fireBoost: false,
+              stageSpa: v === "special-order" || s.ability === "special-order" ? initialSpAttackStage(v) : s.stageSpa,
+            }))}
             placeholder={t("abilityPlaceholder")}
             allowClear
           />
@@ -886,6 +895,14 @@ function SidePanel({
           />
         </SmallField>
       </div>
+
+      {isAttacker && (side.ability === "flash-fire" ||
+        ["heatran-mega", "houndoom-mega", "chandelure-mega"].includes(side.slug)) && (
+        <div className="mt-3">
+          <CheckChip checked={side.fireBoost} label={t("fireBoostLabel")}
+            onChange={(fireBoost) => setSide((s) => ({ ...s, fireBoost }))} />
+        </div>
+      )}
 
       {/* Metronome (item) consecutive-use stepper — attacker only. */}
       {isAttacker && side.item === "metronome" ? (

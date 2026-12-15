@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
+import { usageRegulation } from "@/lib/champions-regulation";
 import { TypeChip } from "@/components/TypeChip";
 import { POKEMON_TYPES, type PokemonType } from "@/lib/types";
 import { effectivenessAgainst } from "@/lib/type-chart";
@@ -167,7 +168,7 @@ export default async function PokemonDetailPage({
           <div className="mt-3 flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
             <span>
               <span className="font-semibold text-zinc-900 dark:text-zinc-100">{t("usage")}</span>{" "}
-              {p.usagePct.toFixed(1)}%
+              {p.rank == null ? "—" : `${p.usagePct.toFixed(1)}% ${usageRegulation(p.usageStats) ?? ""}`}
             </span>
             {p.rank ? (
               <span>

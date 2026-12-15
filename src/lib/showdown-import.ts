@@ -1,4 +1,4 @@
-import { CURRENT_REGULATION } from "./champions-regulation";
+import { championsItemSlug, CURRENT_REGULATION } from "./champions-regulation";
 
 /**
  * Parses a Pokémon Showdown / PokePaste team export into our internal
@@ -64,6 +64,9 @@ export type ParseResult = {
  * Confirmed against the DB on 2026-05-17; see AGENTS.md §"Pokemon Showdown import".
  */
 const SPECIES_OVERRIDES: Record<string, string> = {
+  "tatsugiri": "tatsugiri-curly",
+  "tatsugiri-mega": "tatsugiri-curly-mega",
+  "greninja-bond": "greninja-battle-bond",
   "indeedee-f": "indeedee-female",
   "indeedee-m": "indeedee-male",
   "ogerpon-wellspring": "ogerpon-wellspring-mask",
@@ -368,7 +371,10 @@ export function parseShowdownText(
     slotIndex += 1;
 
     const speciesName = parsed.header.speciesName;
-    const speciesSlug = normalizeSpeciesSlug(speciesName);
+    // Showdown also exports the Battle Bond form under the plain species name.
+    const species = normalizeSpeciesSlug(speciesName);
+    const speciesSlug = species === "greninja" && parsed.ability &&
+      normalizeNameSlug(parsed.ability) === "battle-bond" ? "greninja-battle-bond" : species;
 
     if (!lookup.speciesSlugs.has(speciesSlug)) {
       warnings.push({
@@ -409,7 +415,7 @@ export function parseShowdownText(
 
     // Item
     if (parsed.header.itemName) {
-      const itemSlug = normalizeNameSlug(parsed.header.itemName);
+      const itemSlug = championsItemSlug(normalizeNameSlug(parsed.header.itemName));
       if (lookup.itemSlugs.has(itemSlug)) {
         slot.i = itemSlug;
       } else {

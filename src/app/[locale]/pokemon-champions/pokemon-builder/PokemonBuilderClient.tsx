@@ -9,6 +9,7 @@ import type { PokemonType } from "@/lib/types";
 import {
   calc,
   computeStat,
+  initialSpAttackStage,
   isVariablePowerMove,
   NATURES,
   natureEffect,
@@ -93,6 +94,10 @@ type Build = {
   ev: [number, number, number, number, number, number];
   stages: { atk: number; def: number; spa: number; spd: number; spe: number };
 };
+
+function initialStages(ability: string): Build["stages"] {
+  return { atk: 0, def: 0, spa: initialSpAttackStage(ability), spd: 0, spe: 0 };
+}
 
 // Per-target overrides applied on top of the usage-derived default build.
 // Lives in BuilderBody state and flows through Speed/Offense/Defense cards.
@@ -186,7 +191,7 @@ export function PokemonBuilderClient({
         nature: mon.nature as Nature,
         moves: [...mon.moves].concat(Array(4).fill("")).slice(0, 4),
         ev: [...mon.ev] as Build["ev"],
-        stages: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+        stages: initialStages(mon.ability),
       });
     });
   }, [pokemonBySlug]);
@@ -236,7 +241,7 @@ export function PokemonBuilderClient({
       nature,
       moves: topMoves,
       ev,
-      stages: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+      stages: initialStages(topAbility ?? p.abilities[0]),
     });
   }
 
@@ -680,7 +685,7 @@ function ConfigPanel({
                   nature: (sp?.nature ?? "Adamant") as Nature,
                   moves: tm,
                   ev: (sp?.vp ?? [0, 0, 0, 0, 0, 0]) as Build["ev"],
-                  stages: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+                  stages: initialStages(topAb ?? np.abilities[0]),
                 });
               }}
               options={pickerOptions}
@@ -1818,7 +1823,7 @@ function attackerDefaultBuild(p: BuilderRefPokemon): Build {
     nature: (sp?.nature ?? "Adamant") as Nature,
     moves: [],
     ev: (sp?.vp ?? [0, 0, 0, 0, 0, 0]) as Build["ev"],
-    stages: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+    stages: initialStages(ab),
   };
 }
 

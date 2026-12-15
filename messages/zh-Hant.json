@@ -21,7 +21,7 @@
     "closeMenu": "關閉選單"
   },
   "Hub": {
-    "regulationBadge": "規則 M-C",
+    "regulationBadge": "規則 {regulation}",
     "regulationLabel": "現行規則",
     "heroTitle": "口袋滴滴 — 寶可夢冠軍工具",
     "heroSubtitle": "無需帳號。無需登入。一條 URL 即可分享。",
@@ -46,19 +46,20 @@
         "desc": "與 Pikalytics 數值一致。支援雙打、天氣、場地、屏障。"
       }
     },
-    "dataNote": "使用率資料僅供參考,定期從公開對戰資料更新。",
-    "regulationPeriod": "2026年9月9日－12月2日（UTC）",
-    "newTitle": "規則 M-C 新增寶可夢",
-    "newSubtitle": "轟擂金剛猩、愛管侍及六種新增超級進化等全新陣容，等你探索。",
+    "dataNote": "Smogon 使用率資料可能取自先前的規則。",
+    "regulationPeriod": "規則 {regulation}：{start}－{end}（UTC）",
+    "newTitle": "規則 {regulation} 新增寶可夢",
+    "newSubtitle": "席多藍恩、吃吼霸、牽絆變身甲賀忍蛙等加入陣容，同時新增四種超級進化。",
     "newMega": "新增超級進化",
     "allNewPokemon": "查看所有新增寶可夢",
-    "officialRules": "M-C 官方規則 ↗",
-    "usagePending": "M-C 使用率資料尚未發布。下方排名使用此前規則的最新資料。",
-    "usageUnknown": "來源未知"
+    "officialRules": "{regulation} 官方規則 ↗",
+    "usagePending": "{regulation} 使用率資料尚未發布。",
+    "usageUnknown": "來源未知",
+    "seasonPeriod": "級別對戰賽季 {season}：{start}－{end}（UTC）"
   },
   "List": {
     "title": "寶可夢",
-    "subtitle": "{count, plural, other {# 個結果}} · 規則 M-C",
+    "subtitle": "{count, plural, other {# 個結果}} · 規則 {regulation}",
     "search": "搜尋寶可夢…",
     "typeLabel": "屬性:",
     "clear": "清除",
@@ -257,7 +258,8 @@
     "bladeFormBadge": "刀劍形態（攻擊時）",
     "movesFirst": "{who}先手",
     "speedTie": "速度相同",
-    "turnOrderPriority": "優先度 {p}"
+    "turnOrderPriority": "優先度 {p}",
+    "fireBoostLabel": "火力強化已生效（超級進化後保留）"
   },
   "TeamBuilder": {
     "title": "隊伍構築",
@@ -294,7 +296,7 @@
     "formatSingles": "單打",
     "formatDoubles": "雙打",
     "regulation": "規則",
-    "regulationMA": "規則 M-C",
+    "regulationBadge": "規則 {regulation}",
     "noItem": "(無道具)",
     "moveSlot": "招式 {n}",
     "moveNone": "(無)",
@@ -512,7 +514,7 @@
     "fairy": "妖精"
   },
   "Footer": {
-    "tagline": "口袋滴滴 · 寶可夢冠軍賽伴侶 · 僅種子資料 — 使用率僅供參考。",
+    "tagline": "口袋滴滴 · 寶可夢冠軍賽助手 · Smogon 使用率資料可能取自先前的規則。",
     "feedback": "提交回饋"
   },
   "Meta": {

@@ -9,7 +9,7 @@
  *   - For each row, build a `nameI18n` JSON map for en / ja / zh-Hans / zh-Hant.
  *   - For Moves: latest version_group flavor text per locale as `effectI18n`.
  *   - Same for Abilities (`shortDescI18n`) and Items (`descI18n`).
- *   - Skip non-default Pokémon forms in v1 to keep the import scope manageable.
+ *   - Apply Champions form and learnset overrides, then check the eligible roster.
  *
  * Locale → language_id mapping in PokeAPI:
  *   en = 9,  ja-hrkt = 1,  ja = 11,  zh-Hant = 4,  zh-Hans = 12
@@ -28,9 +28,9 @@ import { ITEM_OVERRIDES } from "./item-overrides";
 import { MOVE_OVERRIDES } from "./move-overrides";
 import { getRevalidationConfig, revalidateCatalog } from "./revalidate-cache";
 import mcData from "./data/champions-mc.json";
+import mdData from "./data/champions-md.json";
 import {
-  CHAMPIONS_MC_ADDITIONS, CURRENT_REGULATION_SLUG,
-  REGULATION_MC_START, REGULATION_MC_END,
+  CURRENT_REGULATION, CURRENT_REGULATION_SLUG, CURRENT_REGULATION_START, CURRENT_REGULATION_END,
 } from "../src/lib/champions-regulation";
 
 loadEnvConfig(process.cwd());
@@ -222,14 +222,12 @@ function forceI18n(
 // In each list we prefer the all-ladder (0) dump for the broadest roster /
 // move / item coverage and fall back to higher cutoffs if the broader file
 // isn't on disk yet.
-// Prefer M-C when published; keep older data as explicitly labelled historical
-// usage until then. Eligibility is independent of usage for the M-C additions.
-// Newest regulation first: the Regulation M-B chaos dumps (first month:
-// 2026-06) are live and preferred; the regma entries remain as a fallback
-// for machines where `refresh-data.sh` hasn't landed the regmb files yet.
-// With real regmb stats present, the hand-tagged M-B roster overlay below
-// is redundant but harmless.
+// Prefer the current regulation; historical usage keeps its original source.
+// New roster additions never depend on appearing in usage statistics.
 const SMOGON_FILES_DOUBLES = [
+  "smogon-championsvgc2026regmd-0.json",
+  "smogon-championsvgc2026regmd-1500.json",
+  "smogon-championsvgc2026regmd-1760.json",
   "smogon-championsvgc2026regmc-0.json",
   "smogon-championsvgc2026regmc-1500.json",
   "smogon-championsvgc2026regmc-1760.json",
@@ -241,6 +239,9 @@ const SMOGON_FILES_DOUBLES = [
   "smogon-championsvgc2026regma-1760.json",
 ];
 const SMOGON_FILES_SINGLES = [
+  "smogon-championsbssregmd-0.json",
+  "smogon-championsbssregmd-1500.json",
+  "smogon-championsbssregmd-1760.json",
   "smogon-championsbssregmc-0.json",
   "smogon-championsbssregmc-1500.json",
   "smogon-championsbssregmc-1760.json",
@@ -275,6 +276,9 @@ function condense(slug: string): string {
 // Examples: "Incineroar" → "incineroar", "Calyrex-Shadow" → "calyrex-shadow",
 // "Indeedee-F" → "indeedee-female", "Iron Hands" → "iron-hands".
 const SMOGON_NAME_FIXUPS: Record<string, string> = {
+  "greninja-bond": "greninja-battle-bond",
+  "tatsugiri": "tatsugiri-curly",
+  "tatsugiri-mega": "tatsugiri-curly-mega",
   "indeedee": "indeedee-male",
   "toxtricity": "toxtricity-amped",
   "squawkabilly": "squawkabilly-green-plumage",
@@ -362,22 +366,6 @@ function normalizeWeightedUsage(weightBySlug: Map<string, number>, denominator: 
   return out;
 }
 
-function smogonItemToSyntheticSlug(itemName: string): string {
-  return itemName
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function titleCaseFromSlug(slug: string): string {
-  return slug
-    .split("-")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
 // Smogon's chaos JSON uses weighted occurrence counts, NOT percentages. Normalize:
 // - Abilities / Items / Spreads each have one entry per Pokémon, so divide by sum-of-category.
 // - Moves average ~4 per Pokémon (when known), so divide by sum/4 — yields per-mon %.
@@ -411,97 +399,31 @@ function parseSpread(key: string): { nature: string; vp: [number, number, number
   return { nature, vp: parts as [number, number, number, number, number, number] };
 }
 
-// ─── Static overlay: competitive top-20 usage rank & % ───────────────────────
+// Eligibility comes from the official lists. Low-usage forms such as base
+// Banette and female Meowstic can disappear from both monthly ladders.
+const championsPokemon = new Set([...mdData.pokemon, ...mdData.megaForms]);
+const championsItems = new Set(mdData.items);
+const championsLearnsets: Record<string, string[]> = { ...mcData.learnsets, ...mdData.learnsets };
 
-const COMPETITIVE_OVERLAY: Array<{ slug: string; rank: number; usagePct: number }> = [
-  { slug: "sneasler",   rank: 1,  usagePct: 43.80 },
-  { slug: "incineroar", rank: 2,  usagePct: 62.40 },
-  { slug: "garchomp",   rank: 3,  usagePct: 38.10 },
-  { slug: "kingambit",  rank: 4,  usagePct: 35.70 },
-  { slug: "basculegion", rank: 5, usagePct: 29.40 },
-  { slug: "landorus",   rank: 6,  usagePct: 28.20 },
-  { slug: "luxray",     rank: 7,  usagePct: 18.30 },
-  { slug: "goodra",     rank: 8,  usagePct: 16.90 },
-  { slug: "espeon",     rank: 9,  usagePct: 15.60 },
-  { slug: "haxorus",    rank: 10, usagePct: 14.20 },
-  { slug: "metagross",  rank: 11, usagePct: 13.50 },
-  { slug: "tyranitar",  rank: 12, usagePct: 12.80 },
-  { slug: "gardevoir",  rank: 13, usagePct: 12.10 },
-  { slug: "jellicent",  rank: 14, usagePct: 11.40 },
-  { slug: "excadrill",  rank: 15, usagePct: 10.90 },
-  { slug: "entei",      rank: 16, usagePct:  9.60 },
-  { slug: "regieleki",  rank: 17, usagePct:  9.10 },
-  { slug: "charizard",  rank: 18, usagePct:  8.50 },
-  { slug: "blastoise",  rank: 19, usagePct:  6.20 },
-  { slug: "venusaur",   rank: 20, usagePct:  5.80 },
-];
-
-// ─── Regulation M-B roster overlay ───────────────────────────────────────────
-// Regulation Set M-B launched 2026-06-16. Smogon publishes its first M-B chaos
-// dump around 2026-07-01, so until then there is NO usage data to drive the
-// Champions roster tag for the newly-legal Pokémon. Tag them explicitly here so
-// they surface in Champions list views / the team builder immediately (with 0%
-// usage until the July import overlays real numbers). All M-A-legal Pokémon
-// remain legal in M-B and are already tagged via Smogon usage, so this set only
-// needs the *additions*: 22 new base species + their 14 Mega Evolutions.
-// Source: pokemon.com Regulation Set M-B announcement.
-const CHAMPIONS_MB_POKEMON = new Set<string>([
-  // 22 newly-legal base species (pyroar's default form slug is "pyroar-male")
-  "vileplume", "qwilfish", "sceptile", "blaziken", "swampert", "mawile",
-  "metagross", "staraptor", "musharna", "scolipede", "scrafty", "eelektross",
-  "pyroar-male", "malamar", "barbaracle", "dragalge", "grimmsnarl", "falinks",
-  "overqwil", "houndstone", "annihilape", "gholdengo",
-  // 16 newly-legal Mega Evolutions (5 canonical + 11 Champions-original, all
-  // already curated into the PokeAPI CSVs with stats/types/learnsets/names).
-  // Raichu itself was already legal in M-A; only its two new Megas are added.
-  "sceptile-mega", "blaziken-mega", "swampert-mega", "mawile-mega",
-  "metagross-mega", "staraptor-mega", "scolipede-mega", "scrafty-mega",
-  "eelektross-mega", "pyroar-mega", "malamar-mega", "barbaracle-mega",
-  "dragalge-mega", "falinks-mega", "raichu-mega-x", "raichu-mega-y",
-]);
-
-// Mega stones for the M-B megas that already exist in PokeAPI as real items —
-// tagged Champions-legal via gamesFor().
-const CHAMPIONS_MB_MEGA_STONES = new Set<string>([
-  "sceptilite", "blazikenite", "swampertite", "mawilite", "metagrossite",
-]);
-
-// Champions-original Mega stones for the M-B megas that DON'T exist in PokeAPI
-// and have no Smogon usage data yet. The importer injects them from the curated
-// ITEM_OVERRIDES entries (see prisma/item-overrides.ts). When the July Smogon
-// dump lands, the synthetic-item path reconciles their usage %.
-const CHAMPIONS_MB_NEW_STONES = [
-  "staraptorite", "scolipedite", "scraftite", "eelektrossite", "pyroarite",
-  "malamarite", "barbaraclite", "dragalgite", "falinksite",
-  // Raichu gets two Megas (X/Y), each with its own stone — mirrors Charizardite X/Y.
-  "raichunite-x", "raichunite-y",
-];
-
-// Non-mega held items newly made legal in Regulation M-B (Champions S3, June 2026).
-// These already exist in the PokeAPI items.csv with full i18n names, but they
-// have no Smogon usage yet, so gamesFor()'s usage heuristic drops them. List
-// them here so they get tagged Champions-legal. See game8.co Reg M-B item list.
-const CHAMPIONS_MB_NEW_ITEMS = new Set<string>([
-  // Power-boost items
-  "expert-belt", "life-orb", "metronome", "muscle-band", "wise-glasses",
-  // Effect-extend (weather / terrain / screen) rocks + clay
-  "damp-rock", "heat-rock", "icy-rock", "smooth-rock", "light-clay",
-  // Recovery
-  "big-root",
-  // Other
-  "iron-ball", "shed-shell", "wide-lens", "zoom-lens",
-]);
-
-const CHAMPIONS_MC_POKEMON = new Set<string>(CHAMPIONS_MC_ADDITIONS);
-const CHAMPIONS_MC_STONES = [
-  "absolite-z", "salamencite", "garchompite-z", "lucarionite-z", "golisopite", "baxcalibrite",
-];
-const CHAMPIONS_MC_ITEMS = new Set([
-  ...CHAMPIONS_MC_STONES, "stick", "rocky-helmet", "air-balloon", "red-card",
-  "binding-band", "eject-button", "normal-gem", "terrain-extender",
-  "electric-seed", "psychic-seed", "misty-seed", "grassy-seed",
-]);
-const mcLearnsets: Record<string, string[]> = mcData.learnsets;
+// These forms share a species name in some of the source languages.
+const formNames: Record<string, Record<Locale, string>> = {
+  "greninja-battle-bond": {
+    en: "Greninja (Battle Bond)", ja: "ゲッコウガ（きずなへんげ）",
+    "zh-Hans": "甲贺忍蛙（牵绊变身）", "zh-Hant": "甲賀忍蛙（牽絆變身）",
+  },
+  "tatsugiri-curly": {
+    en: "Tatsugiri (Curly Form)", ja: "シャリタツ（そったすがた）",
+    "zh-Hans": "米立龙（上弓姿势）", "zh-Hant": "米立龍（上弓姿勢）",
+  },
+  "tatsugiri-droopy": {
+    en: "Tatsugiri (Droopy Form)", ja: "シャリタツ（たれたすがた）",
+    "zh-Hans": "米立龙（下垂姿势）", "zh-Hant": "米立龍（下垂姿勢）",
+  },
+  "tatsugiri-stretchy": {
+    en: "Tatsugiri (Stretchy Form)", ja: "シャリタツ（のびたすがた）",
+    "zh-Hans": "米立龙（平挺姿势）", "zh-Hant": "米立龍（平挺姿勢）",
+  },
+};
 
 const TYPE_ID_TO_SLUG: Record<number, string> = {
   1: "normal", 2: "fighting", 3: "flying", 4: "poison", 5: "ground",
@@ -619,37 +541,23 @@ async function main() {
     else bucket.normal.push(aSlug);
   }
 
-  const overlayBySpecies = new Map<string, { rank: number; usagePct: number }>(
-    COMPETITIVE_OVERLAY.map((o) => [o.slug, o]),
-  );
-
   // ─── Smogon usage stats ─────────────────────────────────────────────────────
-  // Build the condense-lookup maps once (file-independent); we'll mutate the
-  // item-slug map as both files are scanned so synthetic items from either
-  // format get a slug.
   const moveSlugByCondensed = new Map<string, string>(
     moveRowsRaw.map((m) => [condense(m.identifier), m.identifier]),
   );
   const abilitySlugByCondensed = new Map<string, string>(
     abilitiesMeta.map((a) => [condense(a.identifier), a.identifier]),
   );
-  const itemMetaRaw = readCsv<{ id: string; identifier: string }>("items.csv");
-  const itemSlugByCondensed = new Map<string, string>(
-    itemMetaRaw.map((i) => [condense(i.identifier), i.identifier]),
-  );
-  // Register stones before reading usage, so future M-C dumps resolve to the
-  // same slugs as the explicit item injection (rather than duplicate items).
-  for (const slug of CHAMPIONS_MC_STONES) itemSlugByCondensed.set(condense(slug), slug);
+  const itemSlugByCondensed = new Map(mdData.items.map((slug) => [condense(slug), slug]));
   itemSlugByCondensed.set("leek", "stick");
-  const syntheticItemNameBySlug = new Map<string, string>();
   const mapSmogonAbility = (name: string) => abilitySlugByCondensed.get(condense(name)) ?? null;
   const mapSmogonItem = (name: string) => {
     if (condense(name) === "nothing") return null;
     return itemSlugByCondensed.get(condense(name)) ?? null;
   };
   const mapSmogonMove = (name: string) => moveSlugByCondensed.get(condense(name)) ?? null;
-  const allPokemonSlugs = new Set([...pokemonRows.map((p) => p.identifier), ...CHAMPIONS_MC_ADDITIONS]);
   abilitySlugByCondensed.set("auraguard", "aura-guard");
+  abilitySlugByCondensed.set("specialorder", "special-order");
 
   type UsageStats = {
     topAbilities: Array<{ slug: string; pct: number }>;
@@ -659,9 +567,7 @@ async function main() {
     source: string;
   };
   type FormatStats = {
-    smogonFile: string | null;
     usageBySlug: Map<string, UsageStats>;
-    rawCountBySlug: Map<string, number>;
     observedMoveSlugsByPokemon: Map<string, Set<string>>;
     globalAbilityUsagePct: Map<string, number>;
     globalItemUsagePct: Map<string, number>;
@@ -671,9 +577,7 @@ async function main() {
 
   function processSmogonFiles(files: string[]): FormatStats {
     const empty: FormatStats = {
-      smogonFile: null,
       usageBySlug: new Map(),
-      rawCountBySlug: new Map(),
       observedMoveSlugsByPokemon: new Map(),
       globalAbilityUsagePct: new Map(),
       globalItemUsagePct: new Map(),
@@ -684,21 +588,7 @@ async function main() {
     if (!file) return empty;
     const smogon = JSON.parse(fs.readFileSync(path.join(DATA, file), "utf8")) as SmogonDump;
 
-    // Synthetic item slugs for items in the Smogon dump but missing from PokeAPI
-    for (const entry of Object.values(smogon.data)) {
-      for (const itemName of Object.keys(entry.Items ?? {})) {
-        if (condense(itemName) === "nothing") continue;
-        const condensed = condense(itemName);
-        if (itemSlugByCondensed.has(condensed)) continue;
-        const slug = smogonItemToSyntheticSlug(itemName);
-        if (!slug) continue;
-        itemSlugByCondensed.set(condensed, slug);
-        syntheticItemNameBySlug.set(slug, itemName);
-      }
-    }
-
     const usageBySlug = new Map<string, UsageStats>();
-    const rawCountBySlug = new Map<string, number>();
     const usageRatioBySlug = new Map<string, number>();
     const observedMoveSlugsByPokemon = new Map<string, Set<string>>();
     const moveUsageWeightBySlug = new Map<string, number>();
@@ -713,7 +603,7 @@ async function main() {
     const mergedBySlug = new Map<string, SmogonEntry>();
     let unmapped = 0;
     for (const [smogonName, entry] of monEntries) {
-      const slug = smogonNameToSlug(smogonName, allPokemonSlugs);
+      const slug = smogonNameToSlug(smogonName, championsPokemon);
       if (!slug) { unmapped++; continue; }
       let merged = mergedBySlug.get(slug);
       if (!merged) {
@@ -732,7 +622,6 @@ async function main() {
       const raw = entry["Raw count"] ?? 0;
       if (raw <= 0) continue;
       const monUsageRatio = smogonUsageRatio(entry, totalBattles);
-      rawCountBySlug.set(slug, raw);
       usageRatioBySlug.set(slug, monUsageRatio);
 
       abilitySlotWeight += monUsageRatio;
@@ -783,9 +672,7 @@ async function main() {
     });
 
     return {
-      smogonFile: file,
       usageBySlug,
-      rawCountBySlug,
       observedMoveSlugsByPokemon,
       globalAbilityUsagePct: normalizeWeightedUsage(abilityUsageWeightBySlug, abilitySlotWeight),
       globalItemUsagePct: normalizeWeightedUsage(itemUsageWeightBySlug, itemSlotWeight),
@@ -796,17 +683,6 @@ async function main() {
 
   const doublesStats = processSmogonFiles(SMOGON_FILES_DOUBLES);
   const singlesStats = processSmogonFiles(SMOGON_FILES_SINGLES);
-  // For "any data was loaded" checks downstream
-  const smogonFile = doublesStats.smogonFile ?? singlesStats.smogonFile;
-
-  // Union the roster across both formats — a mon is "Champions-legal" if it
-  // shows up in either singles or doubles usage data.
-  const rawCountBySlug = new Map<string, number>();
-  for (const [k, v] of doublesStats.rawCountBySlug) rawCountBySlug.set(k, v);
-  for (const [k, v] of singlesStats.rawCountBySlug) {
-    rawCountBySlug.set(k, (rawCountBySlug.get(k) ?? 0) + v);
-  }
-
   // Per-Pokemon "observed moves" — union across formats for the learnset filter.
   const observedMoveSlugsByPokemon = new Map<string, Set<string>>();
   for (const [slug, set] of doublesStats.observedMoveSlugsByPokemon) {
@@ -933,18 +809,12 @@ async function main() {
     const stats = statsByMon.get(monId) ?? {};
     const types = typesByMon.get(monId) ?? {};
     const abs = abilitiesByMon.get(monId) ?? { normal: [], hidden: null };
-    const namesMap = applyMegaPrimalPrefix(
+    const namesMap = formNames[p.identifier] ?? applyMegaPrimalPrefix(
       buildPokemonNames(monId, speciesId, isDefault),
       p.identifier,
     );
     const enName = namesMap.en || p.identifier;
-    // Prefer real Smogon-derived rank/usage over the hand-curated overlay when present.
-    // If Smogon data is loaded, never fall back to the static overlay — its ranks
-    // collide with Smogon's, producing duplicate rank values.
-    const smogonOverlay = smogonRankBySlug.get(p.identifier);
-    const overlay = smogonFile
-      ? smogonOverlay
-      : (smogonOverlay ?? overlayBySpecies.get(p.identifier));
+    const overlay = smogonRankBySlug.get(p.identifier);
     // Per-format usage stats. UI reads usageStats[format] (singles | doubles).
     const usageStats = {
       singles: singlesStats.usageBySlug.get(p.identifier) ?? null,
@@ -982,25 +852,16 @@ async function main() {
       spriteUrl: SPRITE(monId),
       usagePct: overlay?.usagePct ?? 0,
       rank: overlay?.rank ?? null,
-      regulations: JSON.stringify([]),
-      // Champions roster proxy: tag for "pokemon-champions" if this Pokémon
-      // showed up in the Smogon dump (i.e. people play it competitively) OR it
-      // is an M-B or M-C addition not yet covered by Smogon usage data.
-      // Mons absent from both stay in the DB as catalog reference but are
-      // filtered out of list views.
-      games: JSON.stringify(
-        rawCountBySlug.has(p.identifier) || CHAMPIONS_MB_POKEMON.has(p.identifier) || CHAMPIONS_MC_POKEMON.has(p.identifier)
-          ? ["pokemon-champions"]
-          : [],
-      ),
-      learnableMoves: JSON.stringify(mcLearnsets[p.identifier] ?? learnableMoves),
+      regulations: JSON.stringify(championsPokemon.has(p.identifier) ? [CURRENT_REGULATION_SLUG] : []),
+      games: JSON.stringify(championsPokemon.has(p.identifier) ? ["pokemon-champions"] : []),
+      learnableMoves: JSON.stringify(championsLearnsets[p.identifier] ?? learnableMoves),
       usageStats: hasUsage ? JSON.stringify(usageStats) : "{}",
     };
   });
 
   // The Z-A CSV forms can be absent or have no abilities. Tracked Champions
-  // overrides make the six M-C Megas reproducible after a fresh CSV download.
-  for (const form of mcData.forms) {
+  // overrides make the M-C and M-D Megas reproducible after a fresh CSV download.
+  for (const form of [...mcData.forms, ...mdData.forms]) {
     const base = pokemonRowsToInsert.find((p) => p.slug === form.baseSlug);
     if (!base) throw new Error(`Missing base Pokémon for ${form.slug}`);
     const names = JSON.parse(base.nameI18n) as Record<Locale, string>;
@@ -1023,15 +884,23 @@ async function main() {
       spriteUrl: SPRITE(form.spriteId),
       usagePct: usage?.usagePct ?? 0, rank: usage?.rank ?? null,
       usageStats: formUsage.singles || formUsage.doubles ? JSON.stringify(formUsage) : "{}",
-      learnableMoves: JSON.stringify(mcLearnsets[form.baseSlug]),
+      learnableMoves: JSON.stringify(championsLearnsets[form.baseSlug]),
       games: JSON.stringify(["pokemon-champions"]),
     };
     if (existingIndex >= 0) pokemonRowsToInsert[existingIndex] = row;
     else pokemonRowsToInsert.push(row);
   }
   for (const pokemon of pokemonRowsToInsert) {
-    if (JSON.parse(pokemon.games).includes("pokemon-champions")) {
-      pokemon.regulations = JSON.stringify([CURRENT_REGULATION_SLUG]);
+    // The December balance patch applies to every regulation and Mega form.
+    const learnset = new Set<string>(JSON.parse(pokemon.learnableMoves));
+    const baseSlug = pokemon.slug.replace(/-mega(?:-[xyz])?$/, "");
+    for (const [move, species] of Object.entries(mdData.learnsetAdditions)) {
+      if (species.includes(baseSlug)) learnset.add(move);
+    }
+    pokemon.learnableMoves = JSON.stringify([...learnset].sort());
+    if (pokemon.slug === "greninja-battle-bond") {
+      pokemon.abilities = JSON.stringify(["battle-bond"]);
+      pokemon.hiddenAbility = null;
     }
   }
   console.log(`  → ${pokemonRowsToInsert.length} Pokémon`);
@@ -1104,6 +973,21 @@ async function main() {
       usagePct: globalMoveUsagePct.get(m.identifier) ?? 0,
     };
   });
+  for (const [slug, changes] of Object.entries(mdData.moveChanges)) {
+    const move = moveRowsToInsert.find((m) => m.slug === slug);
+    if (!move) throw new Error(`Missing patched move: ${slug}`);
+    Object.assign(move, changes);
+    if (slug === "rock-slide") {
+      const descriptions = {
+        en: "Hits adjacent opponents with falling rocks. Has a 20% chance to make each target flinch.",
+        ja: "岩を落として相手全体を攻撃する。20%の確率でひるませる。",
+        "zh-Hans": "用落石攻击相邻的对手。有20%的几率使目标畏缩。",
+        "zh-Hant": "用落石攻擊相鄰的對手。有20%的機率使目標畏縮。",
+      };
+      move.effectText = descriptions.en;
+      move.effectI18n = move.effectLongI18n = JSON.stringify(descriptions);
+    }
+  }
   console.log(`  → ${moveRowsToInsert.length} moves`);
 
   // ABILITIES ─────────────────────────────────────────────────────────────────
@@ -1174,17 +1058,21 @@ async function main() {
       };
     });
 
-  // Aura Guard debuted with Mega Lucario Z and is absent from older CSVs.
-  const auraGuard = ABILITY_OVERRIDES["aura-guard"];
-  const auraRow = {
-    slug: "aura-guard", name: "Aura Guard", nameI18n: JSON.stringify(auraGuard.name),
-    shortDesc: auraGuard.short!.en!, shortDescI18n: JSON.stringify(auraGuard.short),
-    longDesc: auraGuard.short!.en!, longDescI18n: JSON.stringify(auraGuard.short),
-    usagePct: globalAbilityUsagePct.get("aura-guard") ?? 0,
-  };
-  const auraIndex = abilityRowsToInsert.findIndex((a) => a.slug === "aura-guard");
-  if (auraIndex >= 0) abilityRowsToInsert[auraIndex] = auraRow;
-  else abilityRowsToInsert.push(auraRow);
+  // New abilities and changed mechanics must override older CSV prose.
+  for (const slug of ["aura-guard", "special-order", "flash-fire", "stalwart", "battle-bond"]) {
+    const override = ABILITY_OVERRIDES[slug];
+    const index = abilityRowsToInsert.findIndex((a) => a.slug === slug);
+    const existing = abilityRowsToInsert[index];
+    const row = {
+      slug, name: override.name?.en ?? existing?.name ?? slug,
+      nameI18n: JSON.stringify({ ...JSON.parse(existing?.nameI18n ?? "{}"), ...override.name }),
+      shortDesc: override.short!.en!, shortDescI18n: JSON.stringify(override.short),
+      longDesc: override.short!.en!, longDescI18n: JSON.stringify(override.short),
+      usagePct: globalAbilityUsagePct.get(slug) ?? 0,
+    };
+    if (index >= 0) abilityRowsToInsert[index] = row;
+    else abilityRowsToInsert.push(row);
+  }
   console.log(`  → ${abilityRowsToInsert.length} abilities`);
 
   // ITEMS ─────────────────────────────────────────────────────────────────────
@@ -1217,16 +1105,6 @@ async function main() {
     return "held"; // catch-all
   }
 
-  const championsItemSlugs = new Set(globalItemUsagePct.keys());
-  function gamesFor(slug: string): string[] {
-    return championsItemSlugs.has(slug)
-      || CHAMPIONS_MB_MEGA_STONES.has(slug)
-      || CHAMPIONS_MB_NEW_ITEMS.has(slug)
-      || CHAMPIONS_MC_ITEMS.has(slug)
-      ? ["pokemon-champions"]
-      : [];
-  }
-
   const itemRowsToInsert = itemMeta.map((it) => {
     const id = num(it.id);
     const namesMap = itemNames.get(id);
@@ -1252,16 +1130,19 @@ async function main() {
       description: shortDescEn || override?.short?.en || "",
       descI18n: i18nJson(shortI18n),
       descLongI18n: i18nJson(longI18n),
-      games: JSON.stringify(gamesFor(it.identifier)),
+      games: JSON.stringify(championsItems.has(it.identifier) ? ["pokemon-champions"] : []),
       usagePct: globalItemUsagePct.get(it.identifier) ?? 0,
     };
   });
 
-  for (const slug of syntheticItemNameBySlug.keys()) {
-    if (!championsItemSlugs.has(slug)) continue;
+  // Official Mega Stones missing from the CSV are translated in item-overrides.
+  const csvItems = new Set(itemRowsToInsert.map((item) => item.slug));
+  for (const slug of championsItems) {
+    if (csvItems.has(slug)) continue;
     const override = ITEM_OVERRIDES[slug];
-    const name = override?.name?.en ?? titleCaseFromSlug(slug);
-    const desc = override?.short?.en ?? "Allows a compatible Pokémon to Mega Evolve in Pokémon Champions.";
+    const name = override?.name?.en;
+    const desc = override?.short?.en;
+    if (!name || !desc) throw new Error(`Missing M-D item: ${slug}`);
     const nameI18n = mergeI18n(undefined, override?.name ?? { en: name });
     const descI18n = mergeI18n(undefined, override?.short ?? { en: desc });
     itemRowsToInsert.push({
@@ -1277,49 +1158,29 @@ async function main() {
     });
   }
 
-  // Inject the Regulation M-B Champions-original Mega stones (no PokeAPI row,
-  // no Smogon usage yet). Skip any that already landed via items.csv or the
-  // synthetic-item path above so the July Smogon refresh doesn't double-create.
-  const injectedItemSlugs = new Set(itemRowsToInsert.map((i) => i.slug));
-  for (const slug of [...CHAMPIONS_MB_NEW_STONES, ...CHAMPIONS_MC_STONES]) {
-    if (injectedItemSlugs.has(slug)) continue;
-    const override = ITEM_OVERRIDES[slug];
-    const name = override?.name?.en ?? titleCaseFromSlug(slug);
-    const desc = override?.short?.en ?? "Allows a compatible Pokémon to Mega Evolve in Pokémon Champions.";
-    const nameI18n = mergeI18n(undefined, override?.name ?? { en: name });
-    const descI18n = mergeI18n(undefined, override?.short ?? { en: desc });
-    itemRowsToInsert.push({
-      slug,
-      name,
-      nameI18n: i18nJson(nameI18n),
-      category: "mega-stone",
-      description: desc,
-      descI18n: i18nJson(descI18n),
-      descLongI18n: i18nJson(mergeI18n(descI18n, override?.long)),
-      games: JSON.stringify(["pokemon-champions"]),
-      usagePct: globalItemUsagePct.get(slug) ?? 0,
-    });
-  }
   console.log(`  → ${itemRowsToInsert.length} items`);
 
-  // Validate every addition before any write, then swap catalog tables atomically.
+  // Validate the full roster before any write, then swap catalog tables atomically.
   // Existing short links are independent and are never touched by this import.
-  for (const slug of CHAMPIONS_MC_ADDITIONS) {
-    const p = pokemonRowsToInsert.find((row) => row.slug === slug);
+  const pokemonBySlug = new Map(pokemonRowsToInsert.map((p) => [p.slug, p]));
+  const moveSlugs = new Set(moveRowsToInsert.map((m) => m.slug));
+  const abilitySlugs = new Set(abilityRowsToInsert.map((a) => a.slug));
+  for (const slug of championsPokemon) {
+    const p = pokemonBySlug.get(slug);
     if (!p || !JSON.parse(p.games).includes("pokemon-champions")
       || [p.hp, p.atk, p.def, p.spa, p.spd, p.spe].some((n) => n <= 0)
       || !JSON.parse(p.abilities).length || !JSON.parse(p.learnableMoves).length) {
-      throw new Error(`Incomplete M-C Pokémon: ${slug}`);
+      throw new Error(`Incomplete Champions Pokémon: ${slug}`);
     }
     for (const move of JSON.parse(p.learnableMoves) as string[]) {
-      if (!moveRowsToInsert.some((m) => m.slug === move)) throw new Error(`Missing move ${move} for ${slug}`);
+      if (!moveSlugs.has(move)) throw new Error(`Missing move ${move} for ${slug}`);
     }
     for (const ability of [...JSON.parse(p.abilities), p.hiddenAbility].filter(Boolean) as string[]) {
-      if (!abilityRowsToInsert.some((a) => a.slug === ability)) throw new Error(`Missing ability ${ability}`);
+      if (!abilitySlugs.has(ability)) throw new Error(`Missing ability ${ability} for ${slug}`);
     }
   }
   if (process.argv.includes("--dry-run")) {
-    console.log(`Dry run passed: all ${CHAMPIONS_MC_ADDITIONS.length} M-C entries are complete. No database writes.`);
+    console.log(`Dry run passed: ${championsPokemon.size} Pokémon and ${championsItems.size} held items for ${CURRENT_REGULATION}. No database writes.`);
     return;
   }
   await prisma.$transaction([
@@ -1329,10 +1190,10 @@ async function main() {
     prisma.item.deleteMany(), prisma.item.createMany({ data: itemRowsToInsert }),
     prisma.regulation.upsert({
       where: { slug: CURRENT_REGULATION_SLUG },
-      create: { slug: CURRENT_REGULATION_SLUG, name: "Regulation M-C", maxVp: 66,
-        allowTera: false, validFrom: new Date(REGULATION_MC_START), validTo: new Date(REGULATION_MC_END) },
-      update: { name: "Regulation M-C", maxVp: 66, allowTera: false,
-        validFrom: new Date(REGULATION_MC_START), validTo: new Date(REGULATION_MC_END) },
+      create: { slug: CURRENT_REGULATION_SLUG, name: `Regulation ${CURRENT_REGULATION}`, maxVp: 66,
+        allowTera: false, validFrom: new Date(CURRENT_REGULATION_START), validTo: new Date(CURRENT_REGULATION_END) },
+      update: { name: `Regulation ${CURRENT_REGULATION}`, maxVp: 66, allowTera: false,
+        validFrom: new Date(CURRENT_REGULATION_START), validTo: new Date(CURRENT_REGULATION_END) },
     }),
   ]);
   if (revalidation) {

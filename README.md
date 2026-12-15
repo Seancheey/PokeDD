@@ -109,28 +109,29 @@ a ⭐ — it helps me prioritize features and translations.
 
 MIT.
 
-## Regulation M-C data update
+## Season M-9 and Regulation M-D
 
-M-C runs from 2026-09-09 02:00 UTC through 2026-12-02 01:59 UTC.
-The [official rules](https://champions-news.pokemon-home.com/en/page/816.html)
-and [eligible roster](https://web-view.app.pokemonchampions.jp/battle/pages/events/rs178713870219xeaaio/en/pokemon.html)
-are the eligibility sources. `src/lib/champions-regulation.ts` lists all new
-entries, including alternate genders/colors and the six Mega Evolutions.
+[Ranked Season M-9](https://champions-news.pokemon-home.com/en/page/884.html)
+runs from December 2, 2026 at 02:00 UTC through January 6, 2027 at 01:59 UTC.
+[Regulation M-D](https://champions-news.pokemon-home.com/en/page/878.html)
+runs through March 3, 2027 at 01:59 UTC. Update the season dates separately
+in `src/lib/champions-regulation.ts` when the ladder resets.
 
-`prisma/data/champions-mc.json` contains the new forms' stats, types, weights,
-abilities, and Champions learnsets, checked against Pokémon Showdown on
-2026-09-16 (source URLs are recorded in the file). These tracked overrides
-survive a fresh PokeAPI CSV download. Mega forms inherit their base form's
-Champions learnset; Aura Guard and the five new stones are supplied by the
-translated overrides. Salamencite already exists in PokeAPI.
+`prisma/data/champions-md.json` records the [eligible Pokémon](https://web-view.app.pokemonchampions.jp/battle/pages/events/rs179440087330payxlf/en/pokemon.html)
+and [178 held items](https://web-view.app.pokemonchampions.jp/battle/pages/events/rs179440087330payxlf/en/item.html).
+The app lists 377 Pokémon entries, including separate Mega forms and all four
+Squawkabilly colors. The file includes Champions learnsets and Mega stats
+for the new additions, plus the [December balance changes](https://champions-news.pokemon-home.com/en/page/882.html).
+The importer still uses the M-C form and learnset overrides.
 
 ```bash
-npm run db:import -- --dry-run  # validates all additions without database writes
-npm run db:import             # atomically replaces catalog data; keeps short links
-node --import tsx scripts/test-regulation-mc.ts
+npm run db:import -- --dry-run  # check catalog inputs without writing
+npm run db:import              # replace the catalog in one transaction, keeping short links
+node --import tsx scripts/test-regulation.ts
 ```
 
-The importer prefers M-C usage dumps, then M-B/M-A. Until Smogon publishes
-M-C statistics, the landing page labels the imported historical regulation
-and explicitly says M-C usage is pending. Roster eligibility never depends
-on a new Pokémon appearing in those usage dumps.
+The importer prefers M-D singles and doubles statistics independently, then
+falls back to the newest available earlier regulation. The UI identifies
+the source regulation for rankings. Eligibility is independent of usage.
+Use `STATS_ONLY=1 bash scripts/refresh-data.sh` for monthly refreshes on
+a configured database to preserve the curated PokeAPI CSVs.

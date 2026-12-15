@@ -1,4 +1,4 @@
-import { CURRENT_REGULATION } from "./champions-regulation";
+import { championsItemSlug, CURRENT_REGULATION } from "./champions-regulation";
 
 /**
  * Share-codec for Team Builder.
@@ -72,6 +72,9 @@ export async function decodeTeam(payload: string): Promise<TeamShare | null> {
     const json = new TextDecoder().decode(unzipped);
     const parsed = JSON.parse(json) as TeamShare;
     if (parsed?.v !== 1 || !Array.isArray(parsed.slots)) return null;
+    for (const slot of parsed.slots) {
+      if (slot.i) slot.i = championsItemSlug(slot.i);
+    }
     return parsed;
   } catch {
     return null;

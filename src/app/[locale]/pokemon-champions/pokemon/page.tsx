@@ -7,6 +7,7 @@ import { TypeChip } from "@/components/TypeChip";
 import { POKEMON_TYPES, type PokemonType } from "@/lib/types";
 import type { Locale } from "@/i18n/routing";
 import { localizedPokemonName } from "@/lib/i18n-pokemon";
+import { CURRENT_REGULATION, usageRegulation } from "@/lib/champions-regulation";
 import { TypeFilters } from "./TypeFilters";
 import { SortHeader } from "./SortHeader";
 
@@ -101,6 +102,8 @@ export default async function PokemonListPage({
       .map((p) => ({ ...p, _bst: p.hp + p.atk + p.def + p.spa + p.spd + p.spe }))
       .sort((a, b) => (dir === "asc" ? a._bst - b._bst : b._bst - a._bst));
   }
+  const usageSources = new Set(pokemon.map((p) => usageRegulation(p.usageStats)).filter(Boolean));
+  const usageLabel = [cols("usage"), ...usageSources].join(" · ");
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
@@ -108,7 +111,7 @@ export default async function PokemonListPage({
         <div>
           <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{t("title")}</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {t("subtitle", { count: pokemon.length })}
+            {t("subtitle", { count: pokemon.length, regulation: CURRENT_REGULATION })}
           </p>
         </div>
         <form className="flex gap-2" action={`/${locale === "en" ? "" : locale + "/"}pokemon-champions/pokemon`}>
@@ -137,7 +140,7 @@ export default async function PokemonListPage({
               <th className="px-3 py-2 text-left">{cols("sprite")}</th>
               <SortHeader sort={sort} dir={dir} field="name" label={cols("name")} align="left" />
               <th className="px-3 py-2 text-left">{cols("types")}</th>
-              <SortHeader sort={sort} dir={dir} field="usage" label={cols("usage")} />
+              <SortHeader sort={sort} dir={dir} field="usage" label={usageLabel} />
               <SortHeader sort={sort} dir={dir} field="hp" label={cols("hp")} />
               <SortHeader sort={sort} dir={dir} field="atk" label={cols("atk")} />
               <SortHeader sort={sort} dir={dir} field="def" label={cols("def")} />
@@ -168,7 +171,7 @@ export default async function PokemonListPage({
                   <td className="px-3 py-1">
                     <Image
                       src={p.spriteUrl}
-                      alt={p.name}
+                      alt={localizedPokemonName(p, locale as Locale)}
                       width={48}
                       height={48}
                       className="h-10 w-10 object-contain"
@@ -189,7 +192,7 @@ export default async function PokemonListPage({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right font-mono tabular-nums">
-                    {p.usagePct.toFixed(1)}%
+                    {p.rank == null ? "—" : `${p.usagePct.toFixed(1)}%`}
                   </td>
                   <td className="px-3 py-2 text-right font-mono tabular-nums">{p.hp}</td>
                   <td className="px-3 py-2 text-right font-mono tabular-nums">{p.atk}</td>

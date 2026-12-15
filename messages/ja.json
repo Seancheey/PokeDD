@@ -21,7 +21,7 @@
     "closeMenu": "メニューを閉じる"
   },
   "Hub": {
-    "regulationBadge": "レギュ M-C",
+    "regulationBadge": "レギュ {regulation}",
     "regulationLabel": "現行レギュレーション",
     "heroTitle": "pokeDD — ポケモンチャンピオンズ ツール",
     "heroSubtitle": "アカウント不要。ログイン不要。URLでチームを共有。",
@@ -46,19 +46,20 @@
         "desc": "Pikalyticsと一致する精度。ダブル・天候・フィールド・壁にも対応。"
       }
     },
-    "dataNote": "使用率データは参考値です。公開されている対戦データから定期的に更新します。",
-    "regulationPeriod": "2026年9月9日～12月2日（UTC）",
-    "newTitle": "レギュレーションM-Cの新登場ポケモン",
-    "newSubtitle": "ゴリランダーやイエッサン、6種類のメガシンカなど、新たなポケモンをチェック。",
+    "dataNote": "Smogonの使用率は以前のレギュレーションのデータを含む場合があります。",
+    "regulationPeriod": "レギュレーション{regulation}：{start}～{end}（UTC）",
+    "newTitle": "レギュレーション{regulation}の新登場ポケモン",
+    "newSubtitle": "ヒードラン、ヘイラッシャ、きずなへんげゲッコウガなどが登場。4種類のメガシンカも追加。",
     "newMega": "新たなメガシンカ",
     "allNewPokemon": "新登場のポケモンをすべて見る",
-    "officialRules": "M-Cの公式ルール ↗",
-    "usagePending": "M-Cの使用率データはまだ公開されていません。以下は以前のレギュレーションの最新データです。",
-    "usageUnknown": "出典不明"
+    "officialRules": "{regulation}の公式ルール ↗",
+    "usagePending": "{regulation}の使用率データはまだ公開されていません。",
+    "usageUnknown": "出典不明",
+    "seasonPeriod": "ランクバトル シーズン{season}：{start}～{end}（UTC）"
   },
   "List": {
     "title": "ポケモン",
-    "subtitle": "{count, plural, other {# 件}} · レギュレーションM-C",
+    "subtitle": "{count, plural, other {# 件}} · レギュレーション{regulation}",
     "search": "ポケモンを検索…",
     "typeLabel": "タイプ:",
     "clear": "クリア",
@@ -257,7 +258,8 @@
     "bladeFormBadge": "ブレードフォルム（攻撃時）",
     "movesFirst": "{who}が先に行動",
     "speedTie": "同速",
-    "turnOrderPriority": "優先度 {p}"
+    "turnOrderPriority": "優先度 {p}",
+    "fireBoostLabel": "ほのお技強化中（メガシンカ後も継続）"
   },
   "TeamBuilder": {
     "title": "チーム作成",
@@ -294,7 +296,7 @@
     "formatSingles": "シングル",
     "formatDoubles": "ダブル",
     "regulation": "レギュレーション",
-    "regulationMA": "レギュ M-C",
+    "regulationBadge": "レギュ {regulation}",
     "noItem": "(もちものなし)",
     "moveSlot": "わざ {n}",
     "moveNone": "(なし)",
@@ -512,7 +514,7 @@
     "fairy": "フェアリー"
   },
   "Footer": {
-    "tagline": "pokeDD · ポケモンチャンピオンズ コンパニオン · シードデータのみ — 使用率は参考値です。",
+    "tagline": "pokeDD · ポケモンチャンピオンズ攻略ツール · Smogonの使用率は以前のレギュレーションのデータを含む場合があります。",
     "feedback": "フィードバックを送る"
   },
   "Meta": {

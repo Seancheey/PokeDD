@@ -325,7 +325,7 @@ export function TeamBuilderClient({
       {/* Regulation label — format toggle now lives in the title bar */}
       <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
         <div className="rounded-md bg-zinc-100 px-2.5 py-1 font-semibold uppercase tracking-wider text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-          {t("regulationMA")}
+          {t("regulationBadge", { regulation: team.reg || EMPTY_TEAM.reg })}
         </div>
       </div>
 
@@ -379,7 +379,7 @@ export function TeamBuilderClient({
           onApply={(parsed, mode) => {
             setTeam((prev) => {
               if (mode === "replace") {
-                return { ...prev, slots: parsed.slots.slice(0, 6) };
+                return { ...prev, reg: parsed.reg, slots: parsed.slots.slice(0, 6) };
               }
               const room = 6 - prev.slots.length;
               return {

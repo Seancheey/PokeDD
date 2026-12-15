@@ -14,6 +14,8 @@
  * and TeamBuilder subscribe and pick up the dispatched mon.
  */
 
+import { championsItemSlug } from "./champions-regulation";
+
 export type SavedMon = {
   id: string;
   slug: string;
@@ -43,7 +45,7 @@ export function loadAll(): SavedMon[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed;
+    return parsed.map((mon: SavedMon) => ({ ...mon, item: championsItemSlug(mon.item) }));
   } catch {
     return [];
   }

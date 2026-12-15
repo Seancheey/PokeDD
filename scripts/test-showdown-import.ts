@@ -25,13 +25,19 @@ type Case = {
       i?: string;
       m?: string[];
       n?: string;
-      t?: string;
     };
     warningKinds?: string[];
   };
 };
 
 const CASES: Case[] = [
+  {
+    name: "Greninja-Bond uses the locked Battle Bond form",
+    input: `Greninja-Bond @ Choice Specs
+Ability: Battle Bond
+- Water Shuriken`,
+    expect: { slotCount: 1, firstSlot: { s: "greninja-battle-bond", a: "battle-bond", i: "choice-specs" } },
+  },
   {
     name: "Classic Garchomp — no nickname, no gender",
     input: `Garchomp @ Choice Scarf
@@ -52,7 +58,6 @@ Jolly Nature
         i: "choice-scarf",
         m: ["earthquake", "dragon-claw", "stone-edge", "fire-fang"],
         n: "Jolly",
-        t: "steel",
       },
     },
   },
@@ -76,7 +81,6 @@ IVs: 0 Atk
         a: "psychic-surge",
         i: "psychic-seed",
         n: "Calm",
-        t: "fairy",
       },
       warningKinds: ["iv-ignored"],
     },
@@ -101,7 +105,6 @@ Jolly Nature
         i: "wellspring-mask",
         m: ["ivy-cudgel", "horn-leech", "spiky-shield", "u-turn"],
         n: "Jolly",
-        t: "water",
       },
     },
   },
@@ -124,7 +127,6 @@ Jolly Nature
         a: "intimidate",
         i: "choice-band",
         n: "Jolly",
-        t: "fighting",
       },
     },
   },
@@ -147,7 +149,6 @@ Adamant Nature
         a: "scrappy",
         i: "stick", // Showdown's "Leek" → our pre-rename slug "stick"
         n: "Adamant",
-        t: "fighting",
       },
     },
   },
@@ -394,6 +395,11 @@ async function main() {
     let ok = true;
     const errors: string[] = [];
 
+    // Champions imports exclude Tera types, even for pastes from other formats.
+    if (team.slots.some((slot) => "t" in slot)) {
+      ok = false;
+      errors.push("Unexpected Tera type on a Champions team");
+    }
     if (c.expect?.slotCount !== undefined && team.slots.length !== c.expect.slotCount) {
       ok = false;
       errors.push(`slotCount: got ${team.slots.length}, want ${c.expect.slotCount}`);

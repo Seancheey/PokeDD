@@ -23,12 +23,11 @@ mkdir -p data/pokeapi
 PA_BASE="https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv"
 # Pull Champions usage for BOTH formats — the UI lets the user pick which one
 # to view, so we need both dumps on disk.
-#   VGC = official doubles (Regulation M-A)
-#   BSS = official singles (Regulation M-A)
-# Regulation M-C started 2026-09-09; its first monthly dump is due in October.
-# The importer prefers regmc, then falls back to historical regmb/regma,
-# so keeping both here means we grab whichever month/reg Smogon has published.
+#   VGC = doubles; BSS = singles. M-D began December 2, 2026.
+# Its first full monthly statistics are expected in January 2027.
+# Keep historical dumps as labelled fallbacks while current usage is pending.
 SMOGON_FORMATS=(
+  "gen9championsvgc2026regmd" "gen9championsbssregmd"
   "gen9championsvgc2026regmc" "gen9championsbssregmc"
   "gen9championsvgc2026regmb" "gen9championsbssregmb"
   "gen9championsvgc2026regma" "gen9championsbssregma"

@@ -1,11 +1,41 @@
-// M-C: official roster and announcement, checked 2026-09-16.
-// https://champions-news.pokemon-home.com/en/page/816.html
-// https://web-view.app.pokemonchampions.jp/battle/pages/events/rs178713870219xeaaio/en/pokemon.html
-export const CURRENT_REGULATION = "M-C";
-export const CURRENT_REGULATION_SLUG = "reg-m-c";
-export const REGULATION_MC_START = "2026-09-09T02:00:00Z";
-export const REGULATION_MC_END = "2026-12-02T01:59:00Z";
-export const REGULATION_MC_SOURCE = "https://champions-news.pokemon-home.com/en/page/816.html";
+// Official announcements and roster checked 2026-12-14. Ranked seasons and
+// regulations have separate end dates; M-D continues after Season M-9 ends.
+export const CURRENT_SEASON = "M-9";
+export const CURRENT_SEASON_START = "2026-12-02T02:00:00Z";
+export const CURRENT_SEASON_END = "2027-01-06T01:59:00Z";
+export const CURRENT_SEASON_SOURCE = "https://champions-news.pokemon-home.com/en/page/884.html";
+export const CURRENT_REGULATION = "M-D";
+export const CURRENT_REGULATION_SLUG = "reg-m-d";
+export const CURRENT_REGULATION_START = "2026-12-02T02:00:00Z";
+export const CURRENT_REGULATION_END = "2027-03-03T01:59:00Z";
+export const CURRENT_REGULATION_SOURCE = "https://champions-news.pokemon-home.com/en/page/878.html";
+
+export const CHAMPIONS_MD_MEGAS = [
+  "latias-mega", "latios-mega", "heatran-mega", "tatsugiri-curly-mega",
+  "tatsugiri-droopy-mega", "tatsugiri-stretchy-mega",
+] as const;
+
+// 24 new roster entries, counting Battle Bond Greninja separately. Alternate
+// Tatsugiri forms and Mega forms bring the database additions to 32.
+export const CHAMPIONS_MD_ADDITIONS = [
+  "grumpig", "flygon", "zangoose", "seviper", "kecleon", "regirock",
+  "regice", "registeel", "latias", "latios", "porygon-z", "heatran",
+  "regigigas", "cryogonal", "cobalion", "terrakion", "virizion",
+  "greninja-battle-bond", "regieleki", "regidrago", "grafaiai", "flamigo",
+  "dondozo", "tatsugiri-curly", "tatsugiri-droopy", "tatsugiri-stretchy",
+  ...CHAMPIONS_MD_MEGAS,
+] as const;
+
+// Older teams may contain provisional names or compact Smogon IDs.
+const legacyStones = new Map([
+  ["staraptorite", "staraptite"], ["scolipedite", "scolipite"],
+  ["scraftite", "scraftinite"], ["barbaraclite", "barbaracite"],
+  ["raichunitex", "raichunite-x"], ["raichunitey", "raichunite-y"],
+]);
+
+export function championsItemSlug(slug: string): string {
+  return legacyStones.get(slug) ?? slug;
+}
 
 // Include both genders, both Toxtricity forms and all four Squawkabilly colors.
 export const CHAMPIONS_MC_ADDITIONS = [
@@ -55,7 +85,7 @@ export const CHAMPIONS_MC_MEGAS = [
   "baxcalibur-mega"
 ] as const;
 
-// Read the actual imported source; historical statistics must not be labelled M-C.
+// Read the actual imported source; historical statistics must retain their label.
 export function usageRegulation(usageStats: string): string | null {
   try {
     const stats = JSON.parse(usageStats);

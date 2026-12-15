@@ -18,6 +18,39 @@ export const ABILITY_OVERRIDES: Record<
   string,
   { name?: LocMap; short?: LocMap }
 > = {
+  "special-order": {
+    name: { en: "Special Order", ja: "とくじょう", "zh-Hans": "特级", "zh-Hant": "特級" },
+    short: {
+      en: "Raises Special Attack by one stage when the Pokémon enters battle.",
+      ja: "場に出たとき、特攻が1段階上がる。",
+      "zh-Hans": "登场时，特攻提升1级。",
+      "zh-Hant": "登場時，特攻提升1階。",
+    },
+  },
+  "flash-fire": {
+    short: {
+      en: "Immune to Fire-type moves. Being hit by one grants Fire Boost, increasing Fire-type damage by 50% until switching out, even after Mega Evolution.",
+      ja: "ほのお技を無効化し、受けるとほのお技の威力が1.5倍になる。交代するまで続き、メガシンカ後も効果が残る。",
+      "zh-Hans": "免疫火属性招式。受到火属性招式时获得火力强化，火属性伤害提高50%，持续到离场，超级进化后仍保留。",
+      "zh-Hant": "免疫火屬性招式。受到火屬性招式時獲得火力強化，火屬性傷害提高50%，持續到離場，超級進化後仍保留。",
+    },
+  },
+  "stalwart": {
+    short: {
+      en: "Moves ignore redirection from abilities and moves, and bypass the target's substitute.",
+      ja: "技を引き寄せる特性や技の効果を無視し、相手のみがわりを無視して攻撃する。",
+      "zh-Hans": "无视吸引招式的特性和招式效果，攻击也能穿透目标的替身。",
+      "zh-Hant": "無視吸引招式的特性和招式效果，攻擊也能穿透目標的替身。",
+    },
+  },
+  "battle-bond": {
+    short: {
+      en: "After knocking out a Pokémon with a move, raises Attack, Special Attack and Speed by one stage. Activates once per battle.",
+      ja: "技で相手を倒すと、攻撃・特攻・素早さが1段階上がる。1回のバトルで1度だけ発動する。",
+      "zh-Hans": "用招式击倒宝可梦后，攻击、特攻和速度提升1级。每场对战只能发动一次。",
+      "zh-Hant": "用招式擊倒寶可夢後，攻擊、特攻和速度提升1階。每場對戰只能發動一次。",
+    },
+  },
   "aura-guard": {
     name: { en: "Aura Guard" },
     short: {
@@ -40,8 +73,8 @@ export const ABILITY_OVERRIDES: Record<
     short: { "zh-Hans": "除自己外所有宝可梦的特防下降。", "zh-Hant": "除自己外所有寶可夢的特防下降。" },
   },
   "commander": {
-    name:  { "zh-Hans": "指令塔", "zh-Hant": "指令塔" },
-    short: { "zh-Hans": "场上有米诺多龙时,进入其口中下达指令。", "zh-Hant": "場上有米諾多龍時,進入其口中下達指令。" },
+    name:  { "zh-Hans": "发号施令", "zh-Hant": "發號施令" },
+    short: { "zh-Hans": "与吃吼霸一起出场时，进入它的口中发号施令。", "zh-Hant": "與吃吼霸一起出場時，進入牠的口中發號施令。" },
   },
   "costar": {
     name:  { "zh-Hans": "同台共演", "zh-Hant": "同台共演" },
