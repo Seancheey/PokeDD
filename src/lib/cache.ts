@@ -2,11 +2,13 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
+import { CURRENT_REGULATION_SLUG } from "./champions-regulation";
 
 /** All application data caches expire after one day. */
 export const CACHE_TTL_SECONDS = 86_400;
 
 const CACHE_PREFIX = "pokedd:cache:v1";
+const CATALOG_NAMESPACE = /^(pokemon|pokemon-detail|move|ability|item):/;
 
 type CacheEnvelope<T> = {
   value: T;
@@ -46,7 +48,10 @@ function cacheKey(namespace: string, parameters: unknown): string {
   const digest = createHash("sha256")
     .update(serialized)
     .digest("base64url");
-  return `${CACHE_PREFIX}:${namespace}:${digest}`;
+  // A new regulation must never reuse an earlier roster, even if the
+  // post-import refresh is delayed. Shared links keep their original keys.
+  const suffix = CATALOG_NAMESPACE.test(namespace) ? `${CURRENT_REGULATION_SLUG}:${digest}` : digest;
+  return `${CACHE_PREFIX}:${namespace}:${suffix}`;
 }
 
 function reportCacheError(operation: "read" | "write", error: unknown) {
@@ -126,9 +131,7 @@ export async function invalidateCatalogCache(): Promise<number> {
     });
     cursor = nextCursor;
     const catalogKeys = keys.filter((key) =>
-      /^(pokemon|pokemon-detail|move|ability|item):/.test(
-        key.slice(CACHE_PREFIX.length + 1),
-      ),
+      CATALOG_NAMESPACE.test(key.slice(CACHE_PREFIX.length + 1)),
     );
     if (catalogKeys.length) deleted += await redis.del(...catalogKeys);
   } while (cursor !== "0");

@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { getRevalidationConfig, revalidateCatalog } from "../prisma/revalidate-cache";
+import { CURRENT_REGULATION_SLUG } from "../src/lib/champions-regulation";
 
 const secret = randomBytes(32).toString("hex");
 const prefix = "pokedd:cache:v1:";
@@ -12,6 +13,7 @@ const catalogKeys = ["pokemon:list:a", "pokemon-detail:forms:b", "move:all:c", "
   .map((key) => prefix + key);
 const keptKeys = [prefix + "short-link:by-id:f", prefix + "pokepaste:raw:g"];
 const deleted = new Set<string>();
+const reads = new Set<string>();
 let redisFails = false;
 let redisCalls = 0;
 
@@ -27,7 +29,9 @@ function commandResult(command: string[]) {
     case "del":
       args.forEach((key) => deleted.add(key));
       return { result: args.length };
-    case "get": return { result: null };
+    case "get":
+      reads.add(args[0]);
+      return { result: null };
     case "set": return { result: "OK" };
     default: return { error: `Unexpected command: ${name}` };
   }
@@ -135,6 +139,11 @@ async function main() {
       const result = await page("/pokemon-champions" + path);
       assert.equal(result.response.status, 200, path);
       assert.match(result.response.headers.get("cache-control") ?? "", /no-store/, path);
+    }
+
+    assert.ok(reads.size > 0, "Dynamic catalog pages should query Redis");
+    for (const key of reads) {
+      assert.ok(key.includes(`:${CURRENT_REGULATION_SLUG}:`), "Catalog key must include the current regulation");
     }
 
     redisFails = true;
