@@ -5,7 +5,6 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { getRevalidationConfig, revalidateCatalog } from "../prisma/revalidate-cache";
-import { CURRENT_REGULATION_SLUG } from "../src/lib/champions-regulation";
 
 const secret = randomBytes(32).toString("hex");
 const prefix = "pokedd:cache:v1:";
@@ -13,7 +12,6 @@ const catalogKeys = ["pokemon:list:a", "pokemon-detail:forms:b", "move:all:c", "
   .map((key) => prefix + key);
 const keptKeys = [prefix + "short-link:by-id:f", prefix + "pokepaste:raw:g"];
 const deleted = new Set<string>();
-const reads = new Set<string>();
 let redisFails = false;
 let redisCalls = 0;
 
@@ -30,7 +28,6 @@ function commandResult(command: string[]) {
       args.forEach((key) => deleted.add(key));
       return { result: args.length };
     case "get":
-      reads.add(args[0]);
       return { result: null };
     case "set": return { result: "OK" };
     default: return { error: `Unexpected command: ${name}` };
@@ -113,7 +110,11 @@ async function main() {
     assert.equal((await fetch(endpoint)).status, 405);
     assert.equal(redisCalls, 0, "Unauthorized requests must not touch Redis");
 
-    const routes = ["", "/pokemon/incineroar", "/moves/earthquake", "/abilities/intimidate", "/items/leftovers", "/damage-calc", "/pokemon-builder?mon=incineroar"];
+    const lists = ["/pokemon", "/moves", "/abilities", "/items"];
+    const routes = [
+      "", ...lists, "/team-builder", "/pokemon/incineroar", "/moves/earthquake",
+      "/abilities/intimidate", "/items/leftovers", "/damage-calc", "/pokemon-builder?mon=incineroar",
+    ];
     const locales = ["en", "ja", "zh-Hans", "zh-Hant"];
     for (const locale of locales) {
       const base = `${locale === "en" ? "" : `/${locale}`}/pokemon-champions`;
@@ -126,25 +127,24 @@ async function main() {
           assert.match(first.html, /<main[^>]*>[\s\S]*?<h1\b/, "Builder must prerender its UI");
         }
         assert.match(first.response.headers.get("cache-control") ?? "", /s-maxage=86400/, path);
+        if (lists.includes(route) || route === "/team-builder") {
+          const query = route === "/team-builder" ? "share=test-share" : "q=test-query&type=fire,water&sort=power";
+          const variant = await page(path + "?" + query);
+          assert.equal(variant.response.headers.get("x-nextjs-cache"), "HIT", path);
+          assert.ok(variant.html === first.html, `${path}: user input changed cached HTML`);
+          if (lists.includes(route)) {
+            assert.match(first.html, /<tbody[^>]*>[\s\S]*?<a [^>]*href=/, "Prerender catalog links");
+            assert.doesNotMatch(first.html, /href="[^"]+\?(type|sort|cat)=/, "Avoid crawlable filter permutations");
+          }
+        }
         const second = await page(path);
         assert.equal(second.response.headers.get("x-nextjs-cache"), "HIT", path);
       }
       const missing = await page(base + "/pokemon/__cache-test-missing__");
       assert.equal(missing.response.status, 404);
-      console.log(`${locale}: seven cached routes and entity 404 passed`);
+      console.log(`${locale}: ${routes.length} cached routes and entity 404 passed`);
     }
     assert.equal(redisCalls, 0, "ISR pages should read fresh Postgres data, not Redis");
-
-    for (const path of ["/pokemon?q=incineroar", "/moves?q=earthquake", "/abilities?q=intimidate", "/items?q=leftovers", "/team-builder"]) {
-      const result = await page("/pokemon-champions" + path);
-      assert.equal(result.response.status, 200, path);
-      assert.match(result.response.headers.get("cache-control") ?? "", /no-store/, path);
-    }
-
-    assert.ok(reads.size > 0, "Dynamic catalog pages should query Redis");
-    for (const key of reads) {
-      assert.ok(key.includes(`:${CURRENT_REGULATION_SLUG}:`), "Catalog key must include the current regulation");
-    }
 
     redisFails = true;
     await assert.rejects(revalidateCatalog({ url: endpoint, secret }), /HTTP 503/);
@@ -171,7 +171,7 @@ async function main() {
     app = start("");
     await ready(app);
     assert.equal((await fetch(endpoint, { method: "POST", headers: { authorization: `Bearer ${secret}` } })).status, 503);
-    console.log("Passed: cache hits, four locales, dynamic routes, authentication, Redis failure, scoped deletion, and page invalidation.");
+    console.log("Passed: cache hits, four locales, query-independent pages, authentication, Redis failure, scoped deletion, and page invalidation.");
   } finally {
     await stop(app);
     await new Promise<void>((resolve) => redis.close(() => resolve()));

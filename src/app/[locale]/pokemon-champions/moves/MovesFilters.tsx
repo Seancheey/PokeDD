@@ -1,8 +1,7 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { clearFilters, toggleType, updateQuery } from "@/components/CatalogControls";
 import { POKEMON_TYPES, TYPE_COLORS, type PokemonType } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
@@ -16,43 +15,37 @@ export function MovesFilters({
   selectedTypes: PokemonType[];
   category: string | null;
 }) {
-  const sp = useSearchParams();
   const t = useTranslations("Moves");
   const types = useTranslations("Types");
-
-  function withParams(modify: (n: URLSearchParams) => void) {
-    const next = new URLSearchParams(sp.toString());
-    modify(next);
-    const s = next.toString();
-    return s ? `/pokemon-champions/moves?${s}` : "/pokemon-champions/moves";
-  }
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-zinc-500">
         {t("categoryLabel")}
       </span>
-      <Link
-        href={withParams((n) => n.delete("cat"))}
-        scroll={false}
+      <button
+        type="button"
+        aria-pressed={!category}
+        onClick={() => updateQuery({ cat: null })}
         className={cn(
-          "rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
+          "cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
           !category
             ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
             : "border-zinc-300 bg-white text-zinc-500 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400",
         )}
       >
         {t("categoryAll")}
-      </Link>
+      </button>
       {CATS.map((c) => {
         const active = category === c;
         return (
-          <Link
+          <button
             key={c}
-            href={withParams((n) => (active ? n.delete("cat") : n.set("cat", c)))}
-            scroll={false}
+            type="button"
+            aria-pressed={active}
+            onClick={() => updateQuery({ cat: active ? null : c })}
             className={cn(
-              "rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
+              "cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
               active
                 ? c === "physical"
                   ? "border-red-700 bg-red-600 text-white"
@@ -63,7 +56,7 @@ export function MovesFilters({
             )}
           >
             {t(`category${c.charAt(0).toUpperCase()}${c.slice(1)}` as `category${Capitalize<Cat>}`)}
-          </Link>
+          </button>
         );
       })}
 
@@ -73,37 +66,32 @@ export function MovesFilters({
       {POKEMON_TYPES.map((tp) => {
         const isOn = selectedTypes.includes(tp);
         const c = TYPE_COLORS[tp];
-        const href = withParams((n) => {
-          const cur = new Set(selectedTypes);
-          if (cur.has(tp)) cur.delete(tp);
-          else cur.add(tp);
-          if (cur.size === 0) n.delete("type");
-          else n.set("type", [...cur].join(","));
-        });
         return (
-          <Link
+          <button
             key={tp}
-            href={href}
-            scroll={false}
+            type="button"
+            aria-pressed={isOn}
+            onClick={() => toggleType(selectedTypes, tp)}
             className={cn(
-              "rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
+              "cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
               isOn
                 ? cn(c.bg, c.text, c.border, "shadow")
                 : "border-zinc-300 bg-white text-zinc-500 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400",
             )}
           >
             {types(tp)}
-          </Link>
+          </button>
         );
       })}
 
       {selectedTypes.length > 0 || category ? (
-        <Link
-          href="/pokemon-champions/moves"
-          className="ml-2 text-xs font-medium text-zinc-600 underline hover:text-zinc-950 dark:text-zinc-400"
+        <button
+          type="button"
+          onClick={clearFilters}
+          className="ml-2 cursor-pointer text-xs font-medium text-zinc-600 underline hover:text-zinc-950 dark:text-zinc-400"
         >
           {t("clear")}
-        </Link>
+        </button>
       ) : null}
     </div>
   );
