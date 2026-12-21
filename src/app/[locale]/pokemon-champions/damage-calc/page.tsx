@@ -1,5 +1,6 @@
 import { setRequestLocale } from "next-intl/server";
 import { prisma } from "@/lib/db";
+import { nameSelect, toolMoveSelect, toolPokemonSelect } from "@/lib/catalog-select";
 import type { Locale } from "@/i18n/routing";
 import {
   localizedPokemonName,
@@ -31,11 +32,17 @@ export default async function DamageCalcPage({
   const [pokemon, moves, abilities, items] = await Promise.all([
     prisma.pokemon.findMany({
       where: { games: { contains: '"pokemon-champions"' } },
-      omit: { createdAt: true, updatedAt: true },
+      select: { ...toolPokemonSelect, weight: true },
     }),
-    prisma.move.findMany(),
-    prisma.ability.findMany(),
+    prisma.move.findMany({
+      select: {
+        ...toolMoveSelect, targetShape: true, accuracy: true, pp: true, priority: true,
+        makesContact: true, effectChance: true, effectText: true, effectI18n: true,
+      },
+    }),
+    prisma.ability.findMany({ select: nameSelect }),
     prisma.item.findMany({
+      select: nameSelect,
       where: { games: { contains: '"pokemon-champions"' } },
     }),
   ]);

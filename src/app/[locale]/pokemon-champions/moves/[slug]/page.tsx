@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
+import { pokemonLinkSelect } from "@/lib/catalog-select";
 import { TypeChip } from "@/components/TypeChip";
 import type { PokemonType } from "@/lib/types";
 import type { Locale } from "@/i18n/routing";
@@ -32,7 +33,10 @@ export default async function MoveDetailPage({
   const td = await getTranslations("Moves.detail");
   const cols = await getTranslations("Moves.columns");
 
-  const m = await prisma.move.findUnique({ where: { slug } });
+  const m = await prisma.move.findUnique({
+    where: { slug },
+    omit: { effectLongI18n: true },
+  });
   if (!m) notFound();
 
   // Pokémon that can learn this move. The slug is wrapped in JSON-quotes
@@ -49,7 +53,7 @@ export default async function MoveDetailPage({
       { rank: { sort: "asc", nulls: "last" } },
       { dexNo: "asc" },
     ],
-    omit: { createdAt: true, updatedAt: true },
+    select: { ...pokemonLinkSelect, rank: true },
   });
 
   const displayName = localizedMoveName(m, locale as Locale);

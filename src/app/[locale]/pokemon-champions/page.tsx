@@ -2,6 +2,7 @@ import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
+import { pokemonLinkSelect } from "@/lib/catalog-select";
 import { TypeChip } from "@/components/TypeChip";
 import type { PokemonType } from "@/lib/types";
 import type { Locale } from "@/i18n/routing";
@@ -34,12 +35,14 @@ export default async function HubPage({
       where: { rank: { not: null }, games: { contains: '"pokemon-champions"' } },
       orderBy: { rank: "asc" },
       take: 10,
-      omit: { createdAt: true, updatedAt: true },
+      select: {
+        ...pokemonLinkSelect, rank: true, type1: true, type2: true, usagePct: true, usageStats: true,
+      },
     }),
     prisma.pokemon.findMany({
       where: { slug: { in: [...CHAMPIONS_MD_ADDITIONS] }, games: { contains: '"pokemon-champions"' } },
       orderBy: [{ dexNo: "asc" }, { slug: "asc" }],
-      omit: { createdAt: true, updatedAt: true },
+      select: { ...pokemonLinkSelect, type1: true, type2: true },
     }),
   ]);
   const megas = CHAMPIONS_MD_MEGAS.flatMap((slug) => additions.filter((p) => p.slug === slug));

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
+import { nameSelect, toolMoveSelect } from "@/lib/catalog-select";
 import { usageRegulation } from "@/lib/champions-regulation";
 import { TypeChip } from "@/components/TypeChip";
 import { POKEMON_TYPES, type PokemonType } from "@/lib/types";
@@ -55,10 +56,13 @@ export default async function PokemonDetailPage({
   const allAbilitySlugs = [...new Set([...abilityList, ...(p.hiddenAbility ? [p.hiddenAbility] : [])])];
   const [abilityRows, moveRows, formRows] = await Promise.all([
     allAbilitySlugs.length > 0
-      ? prisma.ability.findMany({ where: { slug: { in: allAbilitySlugs } } })
+      ? prisma.ability.findMany({ where: { slug: { in: allAbilitySlugs } }, select: nameSelect })
       : Promise.resolve([]),
     learnableMoveSlugs.length > 0
-      ? prisma.move.findMany({ where: { slug: { in: learnableMoveSlugs } } })
+      ? prisma.move.findMany({
+          where: { slug: { in: learnableMoveSlugs } },
+          select: { ...toolMoveSelect, accuracy: true, pp: true },
+        })
       : Promise.resolve([]),
     prisma.pokemon.findMany({
       where: {
@@ -69,7 +73,7 @@ export default async function PokemonDetailPage({
         ],
       },
       orderBy: [{ slug: "asc" }],
-      omit: { createdAt: true, updatedAt: true },
+      select: nameSelect,
     }),
   ]);
 

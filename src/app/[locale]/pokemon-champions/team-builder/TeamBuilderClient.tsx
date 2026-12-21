@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { TypeChip } from "@/components/TypeChip";
@@ -71,25 +71,20 @@ export function TeamBuilderClient({
   moves,
   abilities,
   items,
-  initialTeam,
 }: {
   pokemonRaw: RawRefPokemon[];
   moves: RefMove[];
   abilities: RefAbility[];
   items: RefItem[];
-  initialTeam: TeamShare | null;
 }) {
   const t = useTranslations("TeamBuilder");
-  const tStat = useTranslations("TeamBuilder.evStat");
-  const sp = useSearchParams();
+  const share = useSearchParams().get("share") ?? "";
 
   // Global format preference — flips singles/doubles for every usage-derived
   // hint (top moves, top items, top abilities, top spreads).
-  const [format, setFormat] = useState<BattleFormat>("doubles");
-  useEffect(() => {
-    setFormat(loadFormatPref());
-    return onFormatPrefChange(setFormat);
-  }, []);
+  const format = useSyncExternalStore<BattleFormat>(
+    onFormatPrefChange, loadFormatPref, () => "doubles",
+  );
   const pokemon: RefPokemon[] = useMemo(
     () => pokemonRaw.map((p) => ({
       ...p,
@@ -99,44 +94,35 @@ export function TeamBuilderClient({
   );
 
   // Build O(1) lookup maps once
-  const pokemonBySlug = new Map(pokemon.map((p) => [p.slug, p]));
-  const moveBySlug = new Map(moves.map((m) => [m.slug, m]));
-  const abilityBySlug = new Map(abilities.map((a) => [a.slug, a]));
-  const itemBySlug = new Map(items.map((i) => [i.slug, i]));
+  const pokemonBySlug = useMemo(() => new Map(pokemon.map((p) => [p.slug, p])), [pokemon]);
+  const moveBySlug = useMemo(() => new Map(moves.map((m) => [m.slug, m])), [moves]);
+  const abilityBySlug = useMemo(() => new Map(abilities.map((a) => [a.slug, a])), [abilities]);
+  const itemBySlug = useMemo(() => new Map(items.map((i) => [i.slug, i])), [items]);
 
-  const [team, setTeam] = useState<TeamShare>(initialTeam ?? EMPTY_TEAM);
-  const [hydrated, setHydrated] = useState(initialTeam != null);
+  const [team, setTeam] = useState<TeamShare>(EMPTY_TEAM);
+  const [loadedShare, setLoadedShare] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
   const [importOpen, setImportOpen] = useState(false);
   const [presentOpen, setPresentOpen] = useState(false);
 
-  // Show the first-time "save your build" tooltip once, then never again.
-  // The flag is stored client-side, so we only flip it true after hydration
-  // (otherwise SSR would render the hint and hydration would tear).
-  const [showSaveHint, setShowSaveHint] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+  // A shared team is decoded after hydration. Derive the hint from the slots
+  // so opening a share doesn't require an extra render to update visibility.
+  const [hintDismissed, setHintDismissed] = useState(() => {
     try {
-      const dismissed =
-        window.localStorage.getItem("pokedd:save-hint-dismissed") === "1";
-      if (!dismissed && team.slots.length === 1) {
-        setShowSaveHint(true);
-      } else if (team.slots.length !== 1) {
-        setShowSaveHint(false);
-      }
+      return window.localStorage.getItem("pokedd:save-hint-dismissed") === "1";
     } catch {
-      /* localStorage disabled — skip the hint */
+      return true;
     }
-  }, [team.slots.length]);
+  });
+  const showSaveHint = team.slots.length === 1 && !hintDismissed;
   function dismissSaveHint() {
-    setShowSaveHint(false);
+    setHintDismissed(true);
     try {
       window.localStorage.setItem("pokedd:save-hint-dismissed", "1");
     } catch {
       /* ignore */
     }
   }
-  const [_isPending, startTransition] = useTransition();
 
   // Lookup sets for the Showdown importer. Built once from the same reference
   // data the slot pickers already use. Memoized so the modal can re-mount
@@ -160,20 +146,18 @@ export function TeamBuilderClient({
     };
   }, [pokemon, moves, abilities, items]);
 
-  // If we landed without a pre-decoded team but a `?share=` is present (e.g. client-side
-  // route change), decode on mount.
+  // The page is shared by every team. Decode only the current URL, and
+  // ignore a slow decode if navigation has already selected another team.
   useEffect(() => {
-    if (hydrated) return;
-    const share = sp.get("share");
-    if (!share) {
-      setHydrated(true);
-      return;
-    }
+    if (!share || share === loadedShare) return;
+    let cancelled = false;
     decodeTeam(share).then((decoded) => {
-      if (decoded) setTeam(decoded);
-      setHydrated(true);
+      if (cancelled) return;
+      setTeam(decoded ?? EMPTY_TEAM);
+      setLoadedShare(share);
     });
-  }, [sp]);
+    return () => { cancelled = true; };
+  }, [share, loadedShare]);
 
   function updateSlot(index: number, mut: (s: ShareSlot) => ShareSlot) {
     setTeam((prev) => ({
@@ -257,27 +241,25 @@ export function TeamBuilderClient({
     try {
       await navigator.clipboard.writeText(url);
       setCopyState("copied");
-      // Also update the visible URL bar (without reloading)
-      startTransition(() => {
-        window.history.replaceState(null, "", `?share=${payload}`);
-      });
       setTimeout(() => setCopyState("idle"), 1600);
     } catch {
-      // clipboard write failed — fall back to updating URL only
-      startTransition(() => {
-        window.history.replaceState(null, "", `?share=${payload}`);
-      });
+      // The visible URL still works when clipboard access is unavailable.
     }
+    startTransition(() => {
+      setLoadedShare(payload);
+      window.history.replaceState(null, "", `?share=${payload}`);
+    });
   }
 
   function clearTeam() {
     setTeam(EMPTY_TEAM);
     startTransition(() => {
+      setLoadedShare("");
       window.history.replaceState(null, "", window.location.pathname);
     });
   }
 
-  if (!hydrated) {
+  if (share && share !== loadedShare) {
     return (
       <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
         {t("loading")}
@@ -334,7 +316,6 @@ export function TeamBuilderClient({
         {team.slots.map((slot, i) => (
           <SlotCard
             key={i}
-            index={i}
             slot={slot}
             pokemonBySlug={pokemonBySlug}
             moves={moves}
@@ -622,7 +603,6 @@ function AddSlotPicker({
 // ─────────────────────────────────────────────────────────────────────────────
 
 function SlotCard({
-  index,
   slot,
   pokemonBySlug,
   moves,
@@ -635,7 +615,6 @@ function SlotCard({
   showSaveHint,
   onDismissSaveHint,
 }: {
-  index: number;
   slot: ShareSlot;
   pokemonBySlug: Map<string, RefPokemon>;
   moves: RefMove[];
@@ -649,7 +628,6 @@ function SlotCard({
   onDismissSaveHint?: () => void;
 }) {
   const t = useTranslations("TeamBuilder");
-  const tStat = useTranslations("TeamBuilder.evStat");
 
   const p = pokemonBySlug.get(slot.s);
   if (!p) return null;
@@ -1032,11 +1010,9 @@ function fmtNet(n: number): string {
 function MatrixHeader({
   slots,
   pokemonBySlug,
-  invert,
 }: {
   slots: ShareSlot[];
   pokemonBySlug: Map<string, RefPokemon>;
-  invert?: boolean; // offense flips the ↑/↓ semantics — display labels accordingly
 }) {
   return (
     <thead className="bg-zinc-50 text-xs dark:bg-zinc-950">
@@ -1156,7 +1132,7 @@ function TeamOffenseTable({
       <p className="mt-1 text-xs text-zinc-500">{t("offenseHint")}</p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-center text-xs">
-          <MatrixHeader slots={team.slots} pokemonBySlug={pokemonBySlug} invert />
+          <MatrixHeader slots={team.slots} pokemonBySlug={pokemonBySlug} />
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {POKEMON_TYPES.map((defType) => {
               // Per slot: best multiplier across that slot's damage moves vs defType.

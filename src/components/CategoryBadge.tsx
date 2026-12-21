@@ -20,9 +20,7 @@ export function CategoryBadge({ cat }: { cat: string }) {
     : cat === "status"  ? tm("categoryStatus")
     : cat;
   return (
-    <span
-      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${color}`}
-    >
+    <span className={`category-badge ${color}`}>
       {label}
     </span>
   );

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
+import { pokemonLinkSelect } from "@/lib/catalog-select";
 import type { Locale } from "@/i18n/routing";
 import {
   localizedAbilityName,
@@ -32,20 +33,14 @@ export default async function AbilityDetailPage({
   const ability = await prisma.ability.findUnique({ where: { slug } });
   if (!ability) notFound();
 
-  // Holders: filter in JS because we'd need a JSON-array-contains query for
-  // both the abilities slugs AND the hidden ability. With ~232 Champions-roster
-  // mons this is cheap.
-  const allMons = await prisma.pokemon.findMany({
-    where: { games: { contains: '"pokemon-champions"' } },
-    omit: { createdAt: true, updatedAt: true },
-  });
-  const holders = allMons.filter((m) => {
-    try {
-      const list: string[] = JSON.parse(m.abilities);
-      return list.includes(slug) || m.hiddenAbility === slug;
-    } catch {
-      return false;
-    }
+  // Imported ability arrays contain quoted slugs. Match whole entries and
+  // hidden abilities in Postgres, returning only the displayed holders.
+  const holders = await prisma.pokemon.findMany({
+    where: {
+      games: { contains: '"pokemon-champions"' },
+      OR: [{ abilities: { contains: JSON.stringify(slug) } }, { hiddenAbility: slug }],
+    },
+    select: pokemonLinkSelect,
   });
 
   return (
