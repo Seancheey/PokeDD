@@ -72,10 +72,15 @@ debugging recipes), see [`AGENTS.md`](./AGENTS.md).
 
 ## Catalog caching
 
-`npm run build` reads Postgres to render the hub, Pokémon Builder, and damage
-calculator in all four languages. Pokémon, move, ability, and item detail pages
-render on their first visit. After 24 hours the next visit triggers a background
-refresh. Searches and Team Builder still render per request.
+`npm run build` reads Postgres to render the hub, four catalogs, both builders,
+and damage calculator in all four languages. Detail pages render on their first
+visit. After 24 hours the next visit triggers a background refresh.
+
+Each catalog prerenders the unfiltered table with links to detail pages. The
+browser applies searches, filters and sorts from the URL after hydration.
+Changing filters updates browser history without a server request. Team Builder
+also decodes `?share=` in the browser. Neither search terms nor team payloads
+become part of cached HTML. Upstash still caches short links and Poképastes.
 
 To refresh immediately after a catalog import, set a random server-only
 `REVALIDATION_SECRET` on the deployment and in the importer's ignored

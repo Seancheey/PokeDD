@@ -1,0 +1,6 @@
+User-agent: *
+# Search, filters and sorts are views of the same catalogs in each locale.
+Disallow: /*pokemon-champions/moves?
+Disallow: /*pokemon-champions/pokemon?
+Disallow: /*pokemon-champions/abilities?
+Disallow: /*pokemon-champions/items?

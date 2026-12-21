@@ -1,6 +1,7 @@
-import { setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { prisma } from "@/lib/db";
-import { cachedQuery } from "@/lib/cache";
+import { nameSelect, toolMoveSelect, toolPokemonSelect } from "@/lib/catalog-select";
 import type { Locale } from "@/i18n/routing";
 import {
   localizedPokemonName,
@@ -9,43 +10,28 @@ import {
   localizedItemName,
 } from "@/lib/i18n-pokemon";
 import { TeamBuilderClient, type RawRefPokemon, type RefMove, type RefAbility, type RefItem, type PokemonUsage } from "./TeamBuilderClient";
-import { decodeTeam, type TeamShare } from "@/lib/team-share";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
 
-export default async function TeamBuilderPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function TeamBuilderPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  const sp = await searchParams;
-  const shareParam = Array.isArray(sp.share) ? sp.share[0] : sp.share;
-  const initialTeam: TeamShare | null = shareParam
-    ? await decodeTeam(shareParam)
-    : null;
   setRequestLocale(locale);
+  const t = await getTranslations("TeamBuilder");
   const loc = locale as Locale;
 
   const [pokemon, moves, abilities, items] = await Promise.all([
-    cachedQuery("pokemon:champions-reference", null, () =>
-      prisma.pokemon.findMany({
-        where: { games: { contains: '"pokemon-champions"' } },
-        omit: { createdAt: true, updatedAt: true },
-      }),
-    ),
-    cachedQuery("move:all", null, () => prisma.move.findMany()),
-    cachedQuery("ability:all", null, () => prisma.ability.findMany()),
-    cachedQuery("item:champions-reference", null, () =>
-      prisma.item.findMany({
-        where: { games: { contains: '"pokemon-champions"' } },
-      }),
-    ),
+    prisma.pokemon.findMany({
+      where: { games: { contains: '"pokemon-champions"' } },
+      select: toolPokemonSelect,
+    }),
+    prisma.move.findMany({ select: toolMoveSelect }),
+    prisma.ability.findMany({ select: nameSelect }),
+    prisma.item.findMany({
+      where: { games: { contains: '"pokemon-champions"' } },
+      select: nameSelect,
+    }),
   ]);
 
-  // Trim reference rows to only the fields the client needs (cuts ~30% off the payload).
   // usageByFormat carries both Singles + Doubles slices; client picks one
   // reactively based on the Nav format toggle.
   const refPokemon: RawRefPokemon[] = pokemon.map((p) => {
@@ -96,13 +82,14 @@ export default async function TeamBuilderPage({
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <TeamBuilderClient
-        pokemonRaw={refPokemon}
-        moves={refMoves}
-        abilities={refAbilities}
-        items={refItems}
-        initialTeam={initialTeam}
-      />
+      <Suspense fallback={<p className="p-12 text-center text-sm text-zinc-500">{t("loading")}</p>}>
+        <TeamBuilderClient
+          pokemonRaw={refPokemon}
+          moves={refMoves}
+          abilities={refAbilities}
+          items={refItems}
+        />
+      </Suspense>
     </main>
   );
 }

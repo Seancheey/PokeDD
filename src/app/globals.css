@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Catalogs repeat these badges hundreds of times per page. Keep their
+   shared styles in the stylesheet so each row needs only a short class. */
+@layer components {
+  .type-chip {
+    @apply inline-flex items-center justify-center rounded-full border font-semibold uppercase tracking-wider;
+  }
+
+  .category-badge {
+    @apply inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider;
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;

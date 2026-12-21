@@ -2,5 +2,6 @@
 .env.*
 !.env.example
 data/pokeapi/
+video-out/
 prisma/dev.db
 prisma/dev.db-journal
