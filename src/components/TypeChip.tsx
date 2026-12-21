@@ -18,7 +18,7 @@ export function TypeChip({
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center rounded-full font-semibold uppercase tracking-wider border",
+        "type-chip",
         c.bg,
         c.text,
         c.border,
