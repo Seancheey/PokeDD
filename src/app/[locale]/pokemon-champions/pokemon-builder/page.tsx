@@ -1,4 +1,5 @@
 import { setRequestLocale } from "next-intl/server";
+import { ClientTranslations } from "@/i18n/ClientTranslations";
 import { prisma } from "@/lib/db";
 import { nameSelect, toolMoveSelect, toolPokemonSelect } from "@/lib/catalog-select";
 import type { Locale } from "@/i18n/routing";
@@ -93,12 +94,14 @@ export default async function PokemonBuilderPage({
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <PokemonBuilderClient
-        pokemonRaw={refPokemon}
-        moves={refMoves}
-        abilities={refAbilities}
-        items={refItems}
-      />
+      <ClientTranslations tool="PokemonBuilder">
+        <PokemonBuilderClient
+          pokemonRaw={refPokemon}
+          moves={refMoves}
+          abilities={refAbilities}
+          items={refItems}
+        />
+      </ClientTranslations>
     </main>
   );
 }

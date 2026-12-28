@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ClientTranslations } from "@/i18n/ClientTranslations";
 import { prisma } from "@/lib/db";
 import { nameSelect, toolMoveSelect, toolPokemonSelect } from "@/lib/catalog-select";
 import type { Locale } from "@/i18n/routing";
@@ -83,12 +84,14 @@ export default async function TeamBuilderPage({ params }: { params: Promise<{ lo
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
       <Suspense fallback={<p className="p-12 text-center text-sm text-zinc-500">{t("loading")}</p>}>
-        <TeamBuilderClient
-          pokemonRaw={refPokemon}
-          moves={refMoves}
-          abilities={refAbilities}
-          items={refItems}
-        />
+        <ClientTranslations tool="TeamBuilder">
+          <TeamBuilderClient
+            pokemonRaw={refPokemon}
+            moves={refMoves}
+            abilities={refAbilities}
+            items={refItems}
+          />
+        </ClientTranslations>
       </Suspense>
     </main>
   );

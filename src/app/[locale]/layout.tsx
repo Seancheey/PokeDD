@@ -1,7 +1,8 @@
 import { Geist, Geist_Mono, Oswald } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "../globals.css";
-import { NextIntlClientProvider, hasLocale } from "next-intl";
+import { hasLocale } from "next-intl";
+import { ClientTranslations } from "@/i18n/ClientTranslations";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -63,7 +64,7 @@ export default async function LocaleLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${oswald.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <NextIntlClientProvider>
+        <ClientTranslations>
           <Nav />
           {children}
           <footer className="mx-auto mt-16 flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-8 text-xs text-zinc-500 dark:border-zinc-800">
@@ -81,7 +82,7 @@ export default async function LocaleLayout({
             </a>
           </footer>
           <MyPokemonFAB />
-        </NextIntlClientProvider>
+        </ClientTranslations>
         <Analytics />
       </body>
     </html>
