@@ -122,6 +122,16 @@ async function main() {
         const path = base + route;
         const first = await page(path);
         assert.equal(first.response.status, 200, `${path}: ${first.response.headers.get("location")}`);
+        // Check the message dictionaries in the embedded React payload, including
+        // the shared stat labels used by both builders.
+        const hasMessages = (name: string) => first.html.includes(String.raw`\"${name}\":{`);
+        const pokemonBuilder = route.startsWith("/pokemon-builder");
+        const teamBuilder = route === "/team-builder";
+        const calculator = route === "/damage-calc";
+        assert.equal(hasMessages("TeamBuilder"), teamBuilder || pokemonBuilder, path);
+        assert.equal(hasMessages("PokemonBuilder"), pokemonBuilder, path);
+        assert.equal(hasMessages("DamageCalc"), calculator, path);
+        assert.equal(hasMessages("Natures"), teamBuilder || pokemonBuilder || calculator, path);
         assert.match(first.html, new RegExp(`<html[^>]+lang="${locale}"`), path);
         if (route.startsWith("/pokemon-builder")) {
           assert.match(first.html, /<main[^>]*>[\s\S]*?<h1\b/, "Builder must prerender its UI");
