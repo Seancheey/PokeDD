@@ -38,7 +38,11 @@
     "zod": "^4.4.3"
   },
   "overrides": {
-    "postcss": "^8.5.10"
+    "postcss": "^8.5.10",
+    "@prisma/config@6.19.3": {
+      "deepmerge-ts": "8.0.3",
+      "effect": "3.22.6"
+    }
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
